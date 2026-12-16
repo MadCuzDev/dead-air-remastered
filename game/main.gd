@@ -6,6 +6,7 @@ var world=preload("res://world.gd").new()
 var sound=preload("res://sound.gd").new()
 var hud=preload("res://ui.gd").new()
 var choice=Sim.LISTENER
+var level=Sim.DIFF_DEFAULT
 var sim=Sim.new()
 var cam=Camera3D.new()
 var fx=ShaderMaterial.new()
@@ -47,7 +48,9 @@ func _ready():
   sensitivity=clampi(roundi(settings.get_value("user","mouse",sensitivity)*100),MIN_MOUSE,MAX_MOUSE)/100.0
   brightness=settings.get_value("user","light",brightness)
   choice=clampi(settings.get_value("user","monster",choice),0,Sim.NAMES.size()-1)
+  level=clampi(settings.get_value("user","difficulty",level),0,Sim.LEVELS.size()-1)
  sim.kind=choice
+ sim.level=level
  set_volume()
  add_child(sound)
  if DisplayServer.get_name()!="headless":
@@ -80,12 +83,21 @@ func save():
  cfg.set_value("user","mouse",sensitivity)
  cfg.set_value("user","light",brightness)
  cfg.set_value("user","monster",choice)
+ cfg.set_value("user","difficulty",level)
  cfg.save("user://settings.cfg")
 
 func cycle_monster():
  if mode!="title" and not (mode=="lobby" and hosting): return
  choice=(choice+1)%Sim.NAMES.size()
  sim.kind=choice
+ save()
+ if mode=="lobby" and online: lobby_update.rpc(sim.snapshot())
+ hud_refresh()
+
+func cycle_difficulty():
+ if mode!="title" and not (mode=="lobby" and hosting): return
+ level=(level+1)%Sim.LEVELS.size()
+ sim.level=level
  save()
  if mode=="lobby" and online: lobby_update.rpc(sim.snapshot())
  hud_refresh()
@@ -105,7 +117,7 @@ func start(net):
    return
   multiplayer.multiplayer_peer=peer
  hosting=true; online=net; me=1
- sim=Sim.new(choice); sim.add(me,clean(nick))
+ sim=Sim.new(choice,level); sim.add(me,clean(nick))
  if net:
   page("lobby")
  else: deploy()
@@ -173,7 +185,7 @@ func leave(reason=""):
  if multiplayer.multiplayer_peer:
   multiplayer.multiplayer_peer.close()
   multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new()
- sim=Sim.new(choice); inputs={}; last_input={}; me=1
+ sim=Sim.new(choice,level); inputs={}; last_input={}; me=1
  if world.is_inside_tree():
   for a in world.consoles: a[0].queue_free()
   world.consoles=[]
@@ -182,7 +194,7 @@ func leave(reason=""):
 
 func deploy():
  var prev=sim.crew
- sim=Sim.new(choice)
+ sim=Sim.new(choice,level)
  for id in prev: sim.add(id,prev[id].nick)
  inputs={}; last_input={}
  generation+=1
@@ -249,6 +261,7 @@ func _input(ev):
     "play": page("pause")
     "pause": page("play")
     "options","join","host","guide": page("title")
+    "help": hud.back_help()
     "connecting","lobby","end": leave()
     "settings": page("pause")
    return

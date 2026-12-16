@@ -14,6 +14,7 @@ var mouse_slider:HSlider
 var dragging_mouse=false
 var offset=Vector2.ZERO
 var clock=0.0
+var help_from="title"
 
 func txt(x,y,s,px=16,col=W,f=MONO,align=0):
  var w=f.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
@@ -102,8 +103,20 @@ func back():
  main.save()
  main.page("pause" if main.mode=="settings" else "title")
 
-func monster_button(y):
- btn(y,"MONSTER     /     "+Sim.NAMES[main.sim.kind],main.cycle_monster)
+func monster_button(y,x=90,w=382):
+ btn(y,"MONSTER     /     "+Sim.NAMES[main.sim.kind],main.cycle_monster,false,x,w)
+
+func difficulty_button(y,x=90,w=382):
+ btn(y,"DIFFICULTY  /     "+Sim.LEVELS[main.sim.level],main.cycle_difficulty,false,x,w)
+
+func help_button():
+ btn(62,"HELP",func():
+  help_from=main.mode
+  main.page("help")
+ ,false,1090,100)
+
+func back_help():
+ main.page(help_from)
 
 func refresh():
  for a in get_children():
@@ -115,13 +128,15 @@ func refresh():
  offset=Vector2((size.x-1280)*.5,(size.y-720)*.5)
  match main.mode:
   "title":
-   monster_button(286)
-   btn(346,"SOLO SHIFT",func(): main.start(false),true)
-   btn(403,"HOST CO-OP",func(): main.page("host"))
-   btn(460,"JOIN CREW",func(): main.page("join"))
-   btn(517,"FIELD MANUAL",func(): main.page("guide"),false,90,187)
-   btn(517,"SETTINGS",func(): main.page("options"),false,285,187)
-   btn(574,"QUIT",main.shutdown,false,90,125)
+   difficulty_button(288)
+   monster_button(345)
+   btn(410,"SOLO SHIFT",func(): main.start(false),true)
+   btn(467,"HOST CO-OP",func(): main.page("host"))
+   btn(524,"JOIN CREW",func(): main.page("join"))
+   btn(581,"FIELD MANUAL",func(): main.page("guide"),false,90,180)
+   btn(581,"SETTINGS",func(): main.page("options"),false,280,180)
+   btn(581,"QUIT",main.shutdown,false,470,180)
+   help_button()
   "host","join":
    field(300,main.nick,func(s): main.nick=s)
    if main.mode=="join": field(395,main.address,func(s): main.address=s)
@@ -133,10 +148,13 @@ func refresh():
   "connecting": btn(500,"CANCEL",func(): main.leave())
   "lobby":
    if main.hosting:
-    monster_button(385)
+    difficulty_button(292,700,380)
+    monster_button(349,700,380)
     btn(504,"START SHIFT",main.deploy,true)
    btn(564,"DISCONNECT",func(): main.leave())
+   help_button()
   "guide": btn(584,"BACK",back)
+  "help": btn(62,"BACK",back_help,false,1090,100)
   "options","settings":
    sensitivity_control()
    for i in 2:
@@ -150,6 +168,7 @@ func refresh():
    btn(296,"RESUME",func(): main.page("play"),true)
    btn(354,"SETTINGS",func(): main.page("settings"))
    btn(412,"LEAVE SHIFT",func(): main.leave())
+   help_button()
   "end":
    if main.hosting: btn(397,"NEW SHIFT",main.deploy,true)
    btn(456,"MAIN MENU",func(): main.leave())
@@ -180,7 +199,7 @@ func _draw():
  if main.mode=="play":
   playing()
   return
- if main.mode in ["pause","end","settings","guide"]:
+ if main.mode in ["pause","end","settings","guide","help"]:
   block(0,0,size.x,size.y,Color("071114d9"))
  draw_set_transform(offset)
  scope(92,86)
@@ -210,7 +229,7 @@ func _draw():
     var p=main.sim.crew[id]
     txt(90,286+n*35,"%02d   %s"%[n+1,p.nick]+("    / HOST" if id==1 else ""),20,Color(Sim.COLORS[p.slot]))
     n+=1
-   if not main.hosting: txt(90,417,"MONSTER   /   "+Sim.NAMES[main.sim.kind],19,OR)
+   if not main.hosting: txt(90,417,"MONSTER   /   "+Sim.NAMES[main.sim.kind]+"    DIFFICULTY   /   "+Sim.LEVELS[main.sim.level],19,OR)
    var ips=[]
    if main.hosting:
     for ip in IP.get_local_addresses():
@@ -232,6 +251,38 @@ func _draw():
     txt(90,268+i*42,lines[i][0],18,OR)
     txt(306,268+i*42,lines[i][1],18,W)
    txt(90,552,"WASD   Move     SHIFT   Run     F   Light     Q   Ping     ESC   Menu     F11   Fullscreen",16,DIM)
+  "help":
+   txt(89,196,"HELP",78,W,TITLE)
+   txt(90,240,"DIFFICULTY SCALES THE HUNT   /    MEDIUM IS THE SHIPPED DEFAULT",16,OR)
+   var cols=[330,470,600,740]
+   for j in 4:
+    txt(cols[j],286,Sim.LEVELS[j],15,GREEN if j==main.sim.level else DIM)
+   var labels=["WAKE DELAY","HUNT / WANDER SPEED","SIGHT LIT / DARK","REGROUP AFTER A GRAB","REVIVE SHIELD","SOLO EMERGENCY RECALL","WEAVER LEAP REACH","WEAVER LEAP SPEED","WEAVER LEAP WIND-UP"]
+   for i in labels.size():
+    txt(90,316+i*29,labels[i],15,W)
+    for j in 4:
+     var d=Sim.DIFF[j]
+     var s="?"
+     match i:
+      0: s="%d S"%int(d[0])
+      1: s="x%.2f / x%.2f"%[d[1],d[2]]
+      2: s="%d / %d M"%[d[3],d[4]]
+      3: s="%.1f S"%d[5]
+      4: s="%.1f S"%d[6]
+      5: s="YES" if Sim.SOLO_RECALL[j] else "NONE"
+      6: s="%.1f M"%(5.76*d[7])
+      7: s="x%.2f"%d[9]
+      8: s="%.2f S"%(.83*d[8])
+     txt(cols[j]+140,316+i*29,s,15,OR if j==main.sim.level else W,MONO,1)
+   txt(930,286,"THE LISTENER",19,W,BOLD)
+   for i in 4:
+    txt(930,314+i*22,["Tracks sound. Sprinting,","tuning and pings pull it","closer. Difficulty sets its","wake delay, speed, sight."][i],14,DIM)
+   txt(930,432,"THE WEAVER",19,W,BOLD)
+   for i in 5:
+    txt(930,460+i*22,["Climbs walls, drops from","ceilings, crouches before","it leaps. Harder levels leap","farther and from farther","out, with a shorter wind-up."][i],14,DIM)
+   txt(90,586,"Solo shifts keep one emergency recall, never on Nightmare.",15,DIM)
+   txt(90,612,"TUNE RELAYS A, B AND C, THEN BRING THE CREW BACK TO THE LIFT.",16,W)
+   txt(90,640,"RMB   PIN      TAB   MAP      Q   PING      F   LAMP      ESC   BACK",15,DIM)
   "settings","options":
    txt(88,200,"SETTINGS",83,W,TITLE)
    txt(90,248,"MOUSE SENSITIVITY",16,W)
@@ -246,7 +297,7 @@ func _draw():
    txt(90,546,"TAB   MAP      HOLD E   TUNE / REVIVE      HOLD RMB   PIN",16,W)
   "end":
    txt(87,222,"EXTRACTED" if main.sim.end==1 else "SIGNAL LOST",98,W,TITLE)
-   txt(90,280,"RELAYS   %d / 3      SHIFT   %02d:%02d"%[main.sim.cleared,int(main.sim.time/60),int(main.sim.time)%60],17,OR)
+   txt(90,280,"DIFFICULTY   %s      RELAYS   %d / 3      SHIFT   %02d:%02d"%[Sim.LEVELS[main.sim.level],main.sim.cleared,int(main.sim.time/60),int(main.sim.time)%60],17,OR)
    txt(90,339,("Every operator made it out." if main.sim.end==1 else "No one answered the last call.") if main.hosting else "Waiting for the host to restart.",18,W)
  for a in buttons:
   var b=a[0]
@@ -263,7 +314,7 @@ func _draw():
    line(x+1,pos.y+24,x-6,pos.y+31,fg,2)
  if main.notice_time>0 and main.notice!="" and main.mode in ["title","join","host"]:
   txt(90,632,main.notice,16,OR)
- else: txt(90,658,"D A   /   1 . 3                        F11   FULLSCREEN",12,DIM)
+ else: txt(90,658,"D A   /   1 . 4                        F11   FULLSCREEN",12,DIM)
 
 func playing():
  var sim=main.sim

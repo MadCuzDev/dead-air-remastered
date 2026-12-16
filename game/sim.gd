@@ -25,9 +25,23 @@ const DIR=[Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]
 const COLORS=["79f8e4","ffb455","91c4ff","e7a3ff"]
 enum { LISTENER, WEAVER }
 const NAMES=["LISTENER","WEAVER"]
+enum { EASY, MEDIUM, HARD, NIGHTMARE }
+const LEVELS=["EASY","MEDIUM","HARD","NIGHTMARE"]
+# Wake delay in seconds, hunt and wander speed, lamp and dark sight in metres,
+# pause after a capture, the revival grace, the Weaver leap distance, leap
+# speed and windup time. Medium reproduces the shipped tuning in every column.
+const DIFF=[
+ [70.,.90,.88,17,8,5.5,7.0,.8,1.25,.92],
+ [50.,1.,1.,21,10,4.5,5.0,1.,1.,1.],
+ [40.,1.07,1.08,24,12,3.5,4.0,1.25,.7,1.08],
+ [24.,1.15,1.18,28,15,2.2,2.5,1.5,.5,1.15],
+]
+const SOLO_RECALL=[true,true,true,false]
+const DIFF_DEFAULT=MEDIUM
 const WINDUP=.83
 const RUSH=.48
 var kind=LISTENER
+var level=DIFF_DEFAULT
 var crouch=0.0
 var rush=0.0
 var rush_dir=Vector2.ZERO
@@ -52,10 +66,14 @@ var pings={}
 var events=[]
 var step_time=0.0
 
-func _init(monster=LISTENER):
+func _init(monster=LISTENER,difficulty=DIFF_DEFAULT):
  kind=monster
+ level=clampi(difficulty,0,LEVELS.size()-1)
  for pair in SPOTS:
   radios.append(dict_radio(pair.pick_random()*CELL+Vector2.UP*1.48))
+
+static func stats(level):
+ return DIFF[clampi(level,0,LEVELS.size()-1)]
 
 func dict_radio(pos):
  return {"pos":pos,"dial":randi_range(0,12),"target":randi_range(22,37),"progress":0.0,"done":false,"operator":0}
@@ -293,7 +311,7 @@ func surface_action(dt,closest,nearby_id):
  return false
 
 func snapshot():
- return [crew,radios,beast,yaw,time,awake,pinned,hunted,cleared,end,extra,pings,rest,kind,crouch,rush,surface,elevation,frame.get_rotation_quaternion(),elapsed]
+ return [crew,radios,beast,yaw,time,awake,pinned,hunted,cleared,end,extra,pings,rest,kind,crouch,rush,surface,elevation,frame.get_rotation_quaternion(),elapsed,level]
 
 func read(s):
  crew=s[0]; radios=s[1]; beast=s[2]; yaw=s[3]; time=s[4]; awake=s[5]; pinned=s[6]; hunted=s[7]; cleared=s[8]; end=s[9]; extra=s[10]; pings=s[11]; rest=s[12]
@@ -305,6 +323,7 @@ func read(s):
   elevation=s[17]
   frame=Basis(s[18].normalized())
   elapsed=s[19]
+ if s.size()>20: level=clampi(s[20],0,LEVELS.size()-1)
 
 func tick(dt,inputs):
  if end: return
@@ -329,7 +348,7 @@ func tick(dt,inputs):
    rescue_ids.append(rid)
    crew[rid].save+=dt*.52
    if crew[rid].save>=1:
-    crew[rid].down=false; crew[rid].shield=5.0; crew[rid].save=0.0
+    crew[rid].down=false; crew[rid].shield=stats(level)[6]; crew[rid].save=0.0
     events.append(["lock",crew[rid].nick+"  /  BACK ON AIR"])
   elif u[6] and idx!=-1 and not radios[idx].operator:
    var r=radios[idx]
@@ -372,7 +391,7 @@ func tick(dt,inputs):
  elif cleared==3 and inside==active.size() and active.size()==crew.size():
   end=1
  elif awake: hunt(dt,active)
- elif cleared or time>50:
+ elif cleared or time>stats(level)[0]:
   awake=true
   events.append(["scream","MOVEMENT DETECTED  /  HOLD RMB TO PIN IT"])
  if end: events.append(["lock" if end==1 else "impact",""])
@@ -388,7 +407,7 @@ func hunt(dt,active):
   var p=crew[id]
   var d=p.pos.distance_to(beast)
   if d<crew[nearest].pos.distance_to(beast): nearest=id
-  if p.shield<=0 and d<closest and d<(21 if p.lamp or p.focus else 10) and sight(beast,p.pos):
+  if p.shield<=0 and d<closest and d<(stats(level)[3] if p.lamp or p.focus else stats(level)[4]) and sight(beast,p.pos):
    closest=d
    hunted=id
   if (p.run or p.action>=0) and d<24:
@@ -408,26 +427,26 @@ func hunt(dt,active):
   return
  if kind==WEAVER and surface_action(dt,closest,nearest): return
  if kind==WEAVER and crouch>0:
-  crouch=maxf(0,crouch-dt)
-  if crouch<=0: rush=RUSH
+  crouch=maxf(0,crouch-dt/stats(level)[8])
+  if crouch<=0: rush=RUSH*stats(level)[7]/stats(level)[9]
   return
  if surface==FLOOR and closest<(1.09 if kind==WEAVER else 1.23):
   var p=crew[hunted]
   yaw=atan2(p.pos.x-beast.x,p.pos.y-beast.y)
-  if extra and crew.size()==1:
+  if extra and crew.size()==1 and SOLO_RECALL[level]:
    extra=false; p.pos=START; p.shield=6.0
    events.append(["scream","EMERGENCY RECALL  /  LAST LIFE",hunted])
   else:
    p.down=true
    events.append(["scream",p.nick+"  /  SIGNAL LOST",hunted])
   rush=0.; crouch=0.
-  rest=4.5; memory=0.0; route=[]; repath=0.0
+  rest=stats(level)[5]; memory=0.0; route=[]; repath=0.0
   if active.size()==1 and p.down: end=-1
   return
  if kind==WEAVER:
   if rush>0:
    # A rush follows the direction announced by the crouch, even if the player dodges.
-   var dest=beast+rush_dir*minf(dt,rush)*12.0
+   var dest=beast+rush_dir*minf(dt,rush)*12.0*stats(level)[9]
    if free_at(dest,.34): beast=dest
    else: rush=0.
    rush=maxf(0.,rush-dt)
@@ -436,7 +455,7 @@ func hunt(dt,active):
     cooldown=4.2
     repath=0.
    return
-  if surface==FLOOR and hunted and cooldown<=0 and closest>=2.9 and closest<=7.2 and sight(beast,heard,.36) and free_at(beast,.36):
+  if surface==FLOOR and hunted and cooldown<=0 and closest>=2.9 and closest<=7.2*stats(level)[7] and sight(beast,heard,.36) and free_at(beast,.36):
    rush_dir=beast.direction_to(heard)
    yaw=atan2(rush_dir.x,rush_dir.y)
    crouch=WINDUP
@@ -454,7 +473,7 @@ func hunt(dt,active):
  while route.size()>1 and sight(beast,route[1],margin): route.pop_front()
  var diff=route[0]-beast
  yaw=atan2(diff.x,diff.y)
- var speed=(2.95+cleared*.42) if hunted else (2.25+cleared*.32)
+ var speed=((2.95+cleared*.42)*stats(level)[1]) if hunted else ((2.25+cleared*.32)*stats(level)[2])
  if surface==CEILING:
   ceiling_frame()
   speed*=1.04

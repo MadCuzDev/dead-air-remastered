@@ -49,9 +49,13 @@ On Linux with Godot on the path, run `bash qa/test.sh` for four peers and pings 
 
 ## Monster selection
 
-The host chooses the monster on the title screen or in the lobby. The choice is stored locally and copied to each fresh simulation. Snapshots include the monster, crouch and rush timers. The host alone simulates rush direction, cooldown and collisions. The Weaver builds its meshes in game/weaver.gd and generates its attack cue in game/sound.gd. The field manual and PLAY.txt cover the controls.
+The host chooses the monster and the difficulty on the title screen or in the lobby. The choices are stored locally and copied to each fresh simulation. Snapshots include the monster, difficulty, crouch and rush timers. The host alone simulates rush direction, cooldown and collisions. The Weaver builds its meshes in game/weaver.gd and generates its attack cue in game/sound.gd. The field manual and PLAY.txt cover the controls.
 
-Run `bash qa/test.sh` for simulation checks and a four-player selection test. Use matching 1.3 builds for multiplayer.
+## Difficulty
+
+Four levels cycle from the DIFFICULTY button above the monster choice: EASY, MEDIUM, HARD and NIGHTMARE. Medium reproduces the 1.3 tuning, so the bots and tests keep their baseline. The table in sim.gd sets wake delay, hunt and wander speed, lamp and dark sight ranges, the pause after a capture, the revival grace, and the Weaver leap distance, leap speed and windup time. Nightmare removes the solo emergency recall. Run `godot --headless --path game --script ../qa/difficulty.gd` to check the defaults, snapshot transfer, wake timing and solo recall rules.
+
+Run `bash qa/test.sh` for simulation checks and a four-player selection test. Use matching 1.4 builds for multiplayer.
 
 ## Weaver movement
 

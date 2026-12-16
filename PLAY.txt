@@ -15,10 +15,16 @@ run ./DeadAir.x86_64 (chmod +x DeadAir.x86_64 if needed). The program
 includes its own engine. For the full effects, use a modern desktop GPU
 with Vulkan support and current drivers. The game uses Godot Forward+.
 If performance is low, try a smaller window with F11 and resize it.
-Choose Monster on the title screen to switch between the Listener and
+Choose Difficulty on the title screen to cycle Easy, Medium, Hard and
+Nightmare. Medium matches the release tuning. Hard and Nightmare make
+the monster faster, sight farther, wake sooner and, as the Weaver,
+launch longer leaps with less warning; Nightmare also drops
+the solo emergency recall. The HELP button in the top right of the menu
+and lobby lists every scaling value and what each monster does. Your choice saves automatically. Choose
+Monster on the title screen to switch between the Listener and
 the Weaver. Your choice saves automatically. Select Solo Shift to play.
 The host can also change the monster in the lobby before starting.
-All players should run version 1.3. Late joiners get the host's choice.
+All players should run version 1.4. Late joiners get the host's choices.
 
 The Listener follows noise and gives chase. The Weaver is a giant spider.
 Watch the walls and ceiling. The Weaver climbs the pipes to hunt from
