@@ -14,6 +14,9 @@ var body
 var glow
 var phase=0.
 var previous=Vector3.ZERO
+var shade
+var off_floor=false
+var centre=Vector3.ZERO
 
 func batch():
  vertices=0
@@ -140,17 +143,59 @@ func span(node,a,b):
  node.quaternion=Quaternion(Vector3.UP,axis.normalized())
  node.scale=Vector3(1,axis.length(),1)
 
+func apply_surface(sim,dt):
+ # Interpolate the body centre, then derive the pivot so it stays on the surface.
+ var next=sim.body_point()
+ var k=minf(dt*23.,1.)
+ if not off_floor or centre.distance_squared_to(next)>3. or sim.surface==sim.DROP:
+  k=1.
+ centre=centre.lerp(next,k)
+ basis=basis.slerp(sim.frame,k).orthonormalized()
+ position=centre-basis.y*sim.BACK
+ off_floor=true
+
+func contact(sim,point,lift):
+ # Reach around the floor/wall and wall/ceiling seams. Test in world space,
+ # including the inverted basis, so the feet stay inside the current corridor.
+ var world_point=transform*point
+ var n=basis.y
+ if absf(n.y)<.999:
+  var toward=Vector3(-n.x,0,-n.z).normalized()
+  var side=Vector3(-toward.z,0,toward.x)
+  var relative=world_point-centre
+  var offset=relative.dot(side)
+  var wall_gap=sim.WALL_OFFSET-relative.dot(toward)
+  var rack_gap=sim.RACK-world_point.y
+  if world_point.y<wall_gap:
+   world_point.y=.025+lift
+  elif rack_gap<wall_gap:
+   world_point.y=sim.RACK-.025-lift
+  else:
+   world_point+=toward*(wall_gap-.025-lift)
+  for k in 6:
+   var test=Vector2(world_point.x,world_point.z)
+   if sim.free_at(test,.012): break
+   world_point-=side*offset*.22
+   offset*=.78
+  world_point.y=clampf(world_point.y,.026,sim.RACK-.026)
+ return transform.affine_inverse()*world_point
+
 func animate(t,dt,sim,menu):
+ var dropping=not menu and sim.surface==sim.DROP
+ var ready=not menu and sim.surface==sim.AMBUSH
+ if shade: shade.visible=not off_floor or (absf(basis.y.y)>.999 and not dropping)
  var step=position.distance_to(previous)
  previous=position
  var charge=not menu and sim.crouch>0
  var rushing=not menu and sim.rush>0
  var walking=not menu and not sim.pinned and sim.rest<=0 and not charge and step>.0001
- if walking: phase=fmod(phase+minf(step,.34)*6.8,TAU)
+ if walking and not dropping: phase=fmod(phase+minf(step,.34)*6.8,TAU)
  var wind=1.-sim.crouch/sim.WINDUP if charge else 0.
+ if ready: wind=clampf(sim.elapsed/sim.WARNING,0.,1.)
+ var tuck=sin(PI*sim.elapsed/sim.FALL) if dropping else 0.
  var pulse=.5+.5*sin(t*2.6)
- body.position=Vector3(0,.71+pulse*.044-.32*wind+(.14 if rushing else 0.),-.15*wind)
- body.rotation.x=.032*sin(t*2.)-.19*wind
+ body.position=Vector3(0,.71+pulse*.044-(.16 if ready else .32)*wind+(.14 if rushing else 0.),-.15*wind)
+ body.rotation.x=.032*sin(t*2.)-(.44 if ready else .19)*wind
  body.rotation.z=.046*sin(phase) if walking else .026*sin(t*2.2)
  glow.light_energy=.1+.046*pulse+wind*.88
  for pair in jaws:
@@ -166,16 +211,24 @@ func animate(t,dt,sim,menu):
   var z=[1.09,.41,-.42,-1.19][j]
   var hip=body.position+Vector3(.216*s,0,.279-j*.164)
   # Fold outer joints inward next to a bulkhead.
-  if not menu:
-   var side=Vector2(s,0).rotated(-rotation.y)
-   var fore=Vector2(0,z).rotated(-rotation.y)
+  if not menu and absf(basis.y.y)>.995 and not dropping:
+   var side=Vector2(basis.x.x,basis.x.z)*s
+   var fore=Vector2(basis.z.x,basis.z.z)*(z+stride)
    var origin=Vector2(position.x,position.z)
    for k in 5:
     if sim.free_at(origin+side*reach+fore,.16): break
     reach*=.82
     z*=.86
-  var knee=Vector3(s*(reach*[.65,.83,.94,.77][j]+.05*wind),[1.34,1.59,1.21,1.45][j]+lift*.097-.32*wind+.034*sin(t*2.+j),z*.69+stride*.6)
+    fore*=.86
+  reach*=1.-.42*tuck
+  z*=1.-.36*tuck
+  if dropping: stride=0.
+  var knee=Vector3(s*(reach*[.65,.83,.94,.77][j]+.05*wind),[1.34,1.59,1.21,1.45][j]+lift*.097-(.16 if ready else .32)*wind+.034*sin(t*2.+j),z*.69+stride*.6)
   var foot=Vector3(s*reach,.023+lift*.29,z+stride)
+  if dropping:
+   foot.y+=tuck*.54
+  elif off_floor and sim.surface==sim.WALL:
+   foot=contact(sim,foot,lift*.29)
   var ankle=knee.lerp(foot,.61)+Vector3(.136*s,0,-.097)
   span(links[0],hip,knee)
   span(links[1],knee,ankle)

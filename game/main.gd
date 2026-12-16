@@ -219,7 +219,9 @@ func mark():
 @rpc("authority","call_local","reliable")
 func message(key:String,txt:String,victim:int=0):
  if victim==me and not mild: scare=.83
- sound.play(key,-5,1.39 if key=="scream" and sim.kind==Sim.WEAVER else 1.,false,sim.beast if key=="skitter" else null)
+ var rate=1.39 if key=="scream" and sim.kind==Sim.WEAVER else 1.
+ if key=="step": rate=.63
+ sound.play(key,-5,rate,false,sim.body_point() if key in ["skitter","step"] else null)
  if key=="scream": hurt=1.0
  if txt!="": notify(txt)
 

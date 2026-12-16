@@ -194,7 +194,7 @@ func _draw():
    block(651,581,3,79,OR)
    txt(672,611,"THE "+Sim.NAMES[main.sim.kind],25,W,BOLD)
    txt(1163,608,"02 / 02" if spider else "01 / 02",14,OR,MONO,1)
-   txt(672,641,"Crouches, then rushes. Sidestep or pin it." if spider else "Tracks sound. Sprinting gives you away.",15,DIM)
+   txt(672,641,"Climbs walls. Watch the ceiling for a drop." if spider else "Tracks sound. Sprinting gives you away.",15,DIM)
   "host","join":
    txt(88,223,"HOST CO-OP" if main.mode=="host" else "JOIN CREW",84,W,TITLE)
    txt(90,285,"CALL SIGN",15,OR)
@@ -263,7 +263,7 @@ func _draw():
    line(x+1,pos.y+24,x-6,pos.y+31,fg,2)
  if main.notice_time>0 and main.notice!="" and main.mode in ["title","join","host"]:
   txt(90,632,main.notice,16,OR)
- else: txt(90,658,"D A   /   1 . 2                        F11   FULLSCREEN",12,DIM)
+ else: txt(90,658,"D A   /   1 . 3                        F11   FULLSCREEN",12,DIM)
 
 func playing():
  var sim=main.sim
@@ -315,14 +315,19 @@ func playing():
  elif idx>=0:
   var operator=sim.radios[idx].operator
   hint="HOLD  E    /    TUNE RELAY "+"ABC"[idx] if not operator or operator==main.me else "RELAY IN USE"
+ elif not sim.pinned and sim.surface in [Sim.AMBUSH,Sim.DROP] and sim.beast.distance_to(p.pos)<6 and Sim.sight(sim.beast,p.pos):
+  hint="ABOVE YOU    /    MOVE OR PIN"
  elif p.hot: hint="LAMP OVERHEATED"
  elif sim.pinned and sim.awake: hint=Sim.NAMES[sim.kind]+" PINNED"
  elif sim.crouch>0 and sim.beast.distance_to(p.pos)<10 and Sim.sight(sim.beast,p.pos): hint="WEAVER   /   SIDESTEP OR PIN"
+ elif sim.hunted==main.me and sim.surface==Sim.CEILING: hint="LOOK UP    /    RMB TO PIN"
  elif sim.hunted==main.me: hint="HOLD  RMB    /    PIN THE "+Sim.NAMES[sim.kind]
  elif sim.cleared==3 and p.pos.distance_to(Sim.START)<2.65: hint="WAITING FOR CREW"
  if hint!="":
-  block(x-206,y+59,412,40,Color("081014dc"))
-  center(y+85,hint,17,GREEN if sim.pinned else W)
+  var overhead=sim.surface in [Sim.AMBUSH,Sim.DROP] and not sim.pinned
+  var hint_y=h-125 if overhead else y+59
+  block(x-206,hint_y,412,40,Color("081014dc"))
+  center(hint_y+26,hint,17,GREEN if sim.pinned else (OR if overhead else W))
  if main.notice_time>0 and main.notice!="":
   var width=main.notice.length()*9.8+38
   block(x-width*.5,40,width,38,Color("091315dd"))

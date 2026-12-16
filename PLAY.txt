@@ -18,11 +18,13 @@ If performance is low, try a smaller window with F11 and resize it.
 Choose Monster on the title screen to switch between the Listener and
 the Weaver. Your choice saves automatically. Select Solo Shift to play.
 The host can also change the monster in the lobby before starting.
-All players should run version 1.2. Late joiners get the host's choice.
+All players should run version 1.3. Late joiners get the host's choice.
 
 The Listener follows noise and gives chase. The Weaver is a giant spider.
-When it crouches and clicks, sidestep or hold right mouse on it. Its rush
-travels straight ahead. Use the pause after a missed rush to escape.
+Watch the walls and ceiling. The Weaver climbs the pipes to hunt from
+above. Listen for rapid clicks before a drop or a straight rush. Move
+away from your current spot or aim at its body and hold right mouse
+to pin it. Look up to pin it overhead. A missed strike buys you time.
 
 Contains sudden sounds, light flicker, moving camera effects and jump scares.
 Settings > Reduced FX removes the attack close-up, lamp flicker, blackouts

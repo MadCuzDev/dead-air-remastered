@@ -51,7 +51,13 @@ On Linux with Godot on the path, run `bash qa/test.sh` for four peers and pings 
 
 The host chooses the monster on the title screen or in the lobby. The choice is stored locally and copied to each fresh simulation. Snapshots include the monster, crouch and rush timers. The host alone simulates rush direction, cooldown and collisions. The Weaver builds its meshes in game/weaver.gd and generates its attack cue in game/sound.gd. The field manual and PLAY.txt cover the controls.
 
-Run `bash qa/test.sh` for simulation checks and a four-player selection test. Use matching 1.2 builds for multiplayer.
+Run `bash qa/test.sh` for simulation checks and a four-player selection test. Use matching 1.3 builds for multiplayer.
+
+## Weaver movement
+
+The host tracks the body centre on the station grid and sends the surface, elevation, orientation and attack time in snapshots. The Weaver climbs beside solid walls, follows their length and turns onto the underside of the service racks. It chooses a landing point before the warning sound. A drop cannot capture an operator until the Weaver reaches the floor. Pinning uses a three-dimensional cone while climbing or diving.
+
+Run `godot --headless --path game --script ../qa/surfaces.gd` to check wall clearance, rotation, overhead pursuit, aiming, synchronized poses and dodging. The four-player and late-join tests also check wall and ceiling orientation.
 
 ## Mouse input
 

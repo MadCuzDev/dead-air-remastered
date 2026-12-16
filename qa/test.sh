@@ -2,6 +2,7 @@
 set -eu
 godot --headless --path game --script ../tests.gd
 godot --headless --path game --script ../qa/weaver.gd
+godot --headless --path game --script ../qa/surfaces.gd
 pids=()
 for u in host alpha beta charlie; do
  timeout 30 godot --headless --path game --max-fps 60 --script ../qa/session.gd -- "$u" fourtest &

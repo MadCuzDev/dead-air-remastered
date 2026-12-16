@@ -132,7 +132,7 @@ func setup(camera):
  weaver=preload("res://weaver.gd").new()
  add_child(weaver)
  weaver.build(self)
- ground_shadow(weaver)
+ weaver.shade=ground_shadow(weaver)
  weaver.hide()
  torch=SpotLight3D.new(); camera.add_child(torch)
  torch.position=Vector3(.13,-.07,-.1)
@@ -478,12 +478,18 @@ func update(sim,me,cam,dt,menu):
   monster=selected
  monster.visible=menu or sim.awake
  var target=Vector3((3.04 if spider else 3.84)*C,0,3*C) if menu else v(sim.beast)
- monster.position=monster.position.lerp(target,minf(1,dt*16)) if monster.position.distance_to(target)<2 else target
- monster.rotation.y=lerp_angle(monster.rotation.y,sim.yaw,minf(1,dt*9)) if not menu else (-1.33 if spider else -1.6)
- if spider:
-  if sim.crouch>0 or sim.rush>0:
+ var airborne=spider and not menu and sim.surface!=Sim.FLOOR
+ if airborne:
+  weaver.apply_surface(sim,dt)
+ else:
+  monster.position=monster.position.lerp(target,minf(1,dt*16)) if monster.position.distance_to(target)<2 else target
+  var facing=lerp_angle(monster.rotation.y,sim.yaw,minf(1,dt*9)) if not menu else (-1.33 if spider else -1.6)
+  if spider and (weaver.off_floor or sim.crouch>0 or sim.rush>0):
    monster.position=target
-   monster.rotation.y=sim.yaw
+   if not menu: facing=sim.yaw
+  monster.rotation=Vector3(0,facing,0)
+  if spider: weaver.off_floor=false
+ if spider:
   if monster.visible: weaver.animate(t,dt,sim,menu)
  else:
   var waiting=menu or sim.pinned or sim.rest>0
@@ -595,6 +601,7 @@ func ground_shadow(root):
  m.shader=Shader.new()
  m.shader.code="shader_type spatial; render_mode unshaded,depth_draw_never; void fragment(){ALBEDO=vec3(.0); ALPHA=(1.0-smoothstep(.0,.5,length(UV-.5)))*.8;}"
  a.material_override=m
+ return a
 
 func vapor(g,where,dimensions,amount,color):
  var a=MeshInstance3D.new()

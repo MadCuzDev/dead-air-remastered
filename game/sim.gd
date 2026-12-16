@@ -135,14 +135,176 @@ func ping(id):
  pings[id]=[pt,time+7]
  events.append(["ping",p.nick+"  /  "+("NEED HELP" if p.down else "MARKED A LOCATION")])
 
+# The navigation grid tracks the centre of the body, not the foot contact.
+# The host replicates the surface frame so a late join needs no path history.
+enum { FLOOR, WALL, CEILING, AMBUSH, DROP }
+const RACK=2.97
+const BACK=.73
+const HIGH=RACK-BACK
+const WARNING=.76
+const FALL=.52
+const WALL_OFFSET=.98
+var surface=FLOOR
+var elevation=BACK
+var frame=Basis.IDENTITY
+var elapsed=0.
+var climb_delay=0.
+var wall_dir=Vector2.ZERO
+var wall_run=Vector2.ZERO
+var anchor=Vector2.ZERO
+var launch_from=Vector2.ZERO
+var landing=Vector2.ZERO
+var wall_time=0.
+
+func body_point():
+ return Vector3(beast.x,elevation,beast.y)
+
+func can_pin(p):
+ var delta=beast-p.pos
+ if delta.length()>=15 or not sight(p.pos,beast): return false
+ var front=Vector2.UP.rotated(-p.angle)
+ if kind==WEAVER and surface!=FLOOR:
+  var aim=Vector3(front.x*cos(p.pitch),sin(p.pitch),front.y*cos(p.pitch))
+  var toward=body_point()-Vector3(p.pos.x,1.63,p.pos.y)
+  # The cone includes the body even at close range, directly overhead.
+  return aim.dot(toward.normalized())>cos(.33+atan2(.42,toward.length()))
+ return delta.normalized().dot(front)>.942 and abs(p.pitch)<(.98 if kind==WEAVER else .62)
+
+func wall_support(at,d):
+ return free_at(at,.42) and not open(cell(at+d*(WALL_OFFSET+.10)))
+
+func start_climb(goal):
+ var c=cell(beast)
+ var best=-INF
+ var toward=beast.direction_to(goal)
+ for d in DIR:
+  if open(c+d): continue
+  var tangent=Vector2(-d.y,d.x)
+  if tangent.dot(toward)<0.: tangent=-tangent
+  var start=c*CELL+d*(CELL*.5-WALL_OFFSET)
+  start+=tangent*clampf((beast-start).dot(tangent),-.92,.32)
+  if not sight(beast,start,.31) or not wall_support(start,d): continue
+  var available=0.
+  for i in range(1,17):
+   var test=start+tangent*.20*i
+   if not wall_support(test,d) or not wall_support(test+tangent*.48,d): break
+   available+=.20
+  if available<.4: continue
+  var score=tangent.dot(toward)*2.5+available-.5*beast.distance_to(start)
+  if score<=best: continue
+  best=score
+  wall_dir=d
+  wall_run=tangent
+  anchor=start
+  wall_time=available/2.0
+ if best==-INF: return false
+ launch_from=beast
+ surface=WALL
+ elapsed=0.
+ route=[]
+ repath=0.
+ return true
+
+func crawl_wall(dt):
+ elapsed+=dt
+ var approach=maxf(.36,launch_from.distance_to(anchor)/2.9)
+ var t=elapsed-approach
+ if t<0:
+  beast=launch_from.lerp(anchor,smoothstep(0.,approach,elapsed))
+  yaw=lerp_angle(yaw,atan2(wall_dir.x,wall_dir.y),minf(1.,dt*12.))
+  frame=Basis(Vector3.UP,yaw)
+  return
+ # Round the skirting, scuttle lengthwise, then hook the forelegs over the rack.
+ var entry=smoothstep(0.,.64,t)
+ var exit=smoothstep(1.02+wall_time,1.73+wall_time,t)
+ var angle=(entry+exit)*PI*.5
+ var across=smoothstep(.42,1.05,t)*(1.-smoothstep(1.01+wall_time,1.65+wall_time,t))
+ var wall=Vector3(wall_dir.x,0,wall_dir.y)
+ var along=Vector3(wall_run.x,0,wall_run.y)
+ var normal=Vector3.UP*cos(angle)-wall*sin(angle)
+ var sweep=wall*cos(angle)+Vector3.UP*sin(angle)
+ var facing=(sweep*cos(across*PI*.5)+along*sin(across*PI*.5)).normalized()
+ frame=Basis(normal.cross(facing),normal,facing).orthonormalized()
+ beast=anchor+wall_run*2.*clampf(t-1.02,0.,wall_time)-wall_dir*exit*.66
+ elevation=lerpf(BACK,1.48,smoothstep(.04,1.02,t))+exit*(HIGH-1.48)
+ if exit>=1.:
+  surface=CEILING
+  yaw=atan2(-wall_dir.x,-wall_dir.y)
+  elapsed=0.
+  repath=0.
+
+func ceiling_frame(roll=PI):
+ frame=Basis(Vector3.UP,yaw)*Basis(Vector3.BACK,roll)
+
+func dive(dt):
+ elapsed+=dt
+ if surface==AMBUSH:
+  if elapsed>=WARNING:
+   surface=DROP
+   elapsed=0.
+  return
+ var f=clampf(elapsed/FALL,0.,1.)
+ beast=launch_from.lerp(landing,smoothstep(0.,1.,f))
+ elevation=lerpf(HIGH,BACK,f*f)
+ ceiling_frame(PI*(1.-smoothstep(.02,.86,f)))
+ if f>=1.:
+  surface=FLOOR
+  elapsed=0.
+  cooldown=2.65
+  climb_delay=7.5
+  repath=0.
+  route=[]
+  events.append(["step",""])
+  # Missing a strike leaves the Weaver exposed. A hit uses normal capture rules.
+  var hit=false
+  for p in crew.values():
+   if not p.down and p.shield<=0 and p.pos.distance_to(beast)<1.09 and sight(beast,p.pos):
+    hit=true
+  if not hit: rest=.88
+
+func surface_action(dt,closest,nearby_id):
+ if surface==WALL:
+  crawl_wall(dt)
+  return true
+ if surface==AMBUSH or surface==DROP:
+  dive(dt)
+  return surface!=FLOOR or rest>0.
+ if surface==CEILING:
+  elapsed+=dt
+  if hunted and closest<4.45 and sight(beast,heard,.32):
+   launch_from=beast
+   landing=heard
+   if closest>.01: yaw=atan2(heard.x-beast.x,heard.y-beast.y)
+   ceiling_frame()
+   surface=AMBUSH
+   elapsed=0.
+   events.append(["skitter",""])
+   return true
+  return false
+ climb_delay=maxf(0.,climb_delay-dt)
+ if climb_delay<=0. and crouch<=0. and rush<=0. and cooldown<=0. and closest>7.2:
+  # Stay on the deck on the far side of the map. Climb where the crew
+  # can see it, or take to the pipes just before rounding a nearby corner.
+  var nearest=crew[nearby_id].pos
+  if closest>16. and beast.distance_to(nearest)>10.5: return false
+  var goal=heard if memory>0 else nearest
+  if start_climb(goal): return true
+  climb_delay=.28
+ return false
+
 func snapshot():
- return [crew,radios,beast,yaw,time,awake,pinned,hunted,cleared,end,extra,pings,rest,kind,crouch,rush]
+ return [crew,radios,beast,yaw,time,awake,pinned,hunted,cleared,end,extra,pings,rest,kind,crouch,rush,surface,elevation,frame.get_rotation_quaternion(),elapsed]
 
 func read(s):
  crew=s[0]; radios=s[1]; beast=s[2]; yaw=s[3]; time=s[4]; awake=s[5]; pinned=s[6]; hunted=s[7]; cleared=s[8]; end=s[9]; extra=s[10]; pings=s[11]; rest=s[12]
  kind=s[13] if s.size()>13 else LISTENER
  crouch=s[14] if s.size()>14 else 0.
  rush=s[15] if s.size()>15 else 0.
+ if s.size()>=20:
+  surface=s[16]
+  elevation=s[17]
+  frame=Basis(s[18].normalized())
+  elapsed=s[19]
 
 func tick(dt,inputs):
  if end: return
@@ -199,8 +361,7 @@ func tick(dt,inputs):
   p.power=clampf(p.power+dt*(-.205 if p.focus else .105),0,1)
   if p.power<=0: p.hot=true
   elif p.power>.38: p.hot=false
-  var delta=beast-p.pos
-  if p.focus and delta.length()<15 and delta.normalized().dot(Vector2.UP.rotated(-p.angle))>.942 and abs(p.pitch)<(.98 if kind==WEAVER else .62) and sight(p.pos,beast):
+  if p.focus and can_pin(p):
    pinned=true
   if p.pos.distance_to(START)<2.65: inside+=1
  for id in crew:
@@ -221,10 +382,12 @@ func hunt(dt,active):
  memory-=dt
  repath-=dt
  var closest=999.0
+ var nearest=active[0]
  hunted=0
  for id in active:
   var p=crew[id]
   var d=p.pos.distance_to(beast)
+  if d<crew[nearest].pos.distance_to(beast): nearest=id
   if p.shield<=0 and d<closest and d<(21 if p.lamp or p.focus else 10) and sight(beast,p.pos):
    closest=d
    hunted=id
@@ -240,12 +403,15 @@ func hunt(dt,active):
    rush=0.
    cooldown=3.2
    repath=0.
- if pinned or rest>0: return
+ if pinned or rest>0:
+  if surface==AMBUSH: elapsed=0.
+  return
+ if kind==WEAVER and surface_action(dt,closest,nearest): return
  if kind==WEAVER and crouch>0:
   crouch=maxf(0,crouch-dt)
   if crouch<=0: rush=RUSH
   return
- if closest<(1.09 if kind==WEAVER else 1.23):
+ if surface==FLOOR and closest<(1.09 if kind==WEAVER else 1.23):
   var p=crew[hunted]
   yaw=atan2(p.pos.x-beast.x,p.pos.y-beast.y)
   if extra and crew.size()==1:
@@ -270,7 +436,7 @@ func hunt(dt,active):
     cooldown=4.2
     repath=0.
    return
-  if hunted and cooldown<=0 and closest>=2.9 and closest<=7.2 and sight(beast,heard,.36) and free_at(beast,.36):
+  if surface==FLOOR and hunted and cooldown<=0 and closest>=2.9 and closest<=7.2 and sight(beast,heard,.36) and free_at(beast,.36):
    rush_dir=beast.direction_to(heard)
    yaw=atan2(rush_dir.x,rush_dir.y)
    crouch=WINDUP
@@ -284,11 +450,15 @@ func hunt(dt,active):
    memory=9.0
   route=path(beast,heard)
  if route.is_empty(): return
- while route.size()>1 and sight(beast,route[1],.26): route.pop_front()
+ var margin=.52 if surface==CEILING else .26
+ while route.size()>1 and sight(beast,route[1],margin): route.pop_front()
  var diff=route[0]-beast
  yaw=atan2(diff.x,diff.y)
  var speed=(2.95+cleared*.42) if hunted else (2.25+cleared*.32)
- if kind==WEAVER: speed*=.80 if hunted else 1.17
+ if surface==CEILING:
+  ceiling_frame()
+  speed*=1.04
+ elif kind==WEAVER: speed*=.80 if hunted else 1.17
  if crew.size()==1: speed*=.89
  beast=beast.move_toward(route[0],dt*speed)
  if beast.distance_to(route[0])<.08:

@@ -61,7 +61,8 @@ func update(dt,sim,p):
    beat=.45+dist*.045
   if thud<=0 and not sim.pinned and sim.rest<=0:
    if sim.kind==sim.WEAVER:
-    if sim.crouch<=0: play("step",-6,randf_range(1.67,2.08),false,sim.beast)
+    if sim.crouch<=0 and sim.surface!=sim.AMBUSH and sim.surface!=sim.DROP:
+     play("step",-4 if sim.surface!=sim.FLOOR else -6,randf_range(1.67,2.08),false,sim.body_point())
     thud=.075 if sim.rush>0 else (.155 if sim.hunted else .23)
    else:
     play("step",-1,randf_range(.48,.58),false,sim.beast)
