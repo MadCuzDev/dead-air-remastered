@@ -77,6 +77,17 @@ func run():
  root.add_child(camera)
  world.setup(camera)
  spider=world.weaver
+ # The open junction lets all eight feet extend without folding up a wall.
+ sim.beast=Vector2(8,13)*Sim.CELL
+ spider.position=world.v(sim.beast)
+ spider.animate(0.,DT,sim,false)
+ for limb in spider.feet:
+  var reach=limb.foot-spider.position
+  ok=ok and limb.planted and limb.joints[2].y<.90
+  if limb.pair==0: ok=ok and reach.z>2.45
+  if limb.pair in [1,2]: ok=ok and absf(reach.x)>2.
+  if limb.pair==3: ok=ok and reach.z< -2.
+ spider.started=false
  var aisle=Vector2(8,14)*Sim.CELL
  sim.beast=Sim.START
  spider.position=world.v(sim.beast)

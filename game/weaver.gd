@@ -133,12 +133,12 @@ func link_mesh(k):
  # Coxa, femur, short patella, tibia, metatarsus and pointed tarsus.
  var r=[.092,.080,.073,.067,.047,.028][k]
  var c=[DARK,SHELL,PLATE,SHELL,DARK,SHELL][k]
- var tip=[.92,.84,.91,.72,.55,.15][k]*r
+ var tip=[.92,.84,.91,.69,.51,.085][k]*r
  var shape=[Vector2(0,r*.83),Vector2(.10,r*1.05),Vector2(.31,r),Vector2(.67,r*.85),Vector2(.86,tip*1.06),Vector2(1,tip)]
  shell(Vector3.ZERO,Vector3.UP,shape,c,16,.83)
  var cap=r/Limb.LENGTH[k]
  bulb(Vector3.ZERO,Vector3(r,cap*.88,r*.91),PLATE,12,0)
- for j in [85,505,96,418,342,90][k]:
+ for j in [85,702,96,594,489,127][k]:
   var t=rng.randf_range(.012,.985)
   var index=1
   while t>shape[index].x: index+=1

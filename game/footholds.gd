@@ -31,9 +31,10 @@ func around(p):
  last=p
  near.clear()
  var centre=Vector2i(Sim.cell(Vector2(p.x,p.z)))
- var region=AABB(p-Vector3.ONE*2.85,Vector3.ONE*5.7)
- for x in range(-1,2):
-  for z in range(-1,2):
+ # Cover the extended front feet, stride lead and cached centre drift.
+ var region=AABB(p-Vector3.ONE*3.85,Vector3.ONE*7.7)
+ for x in range(-2,3):
+  for z in range(-2,3):
    for data in cells.get(centre+Vector2i(x,z),[]):
     if region.intersects(data[0]): near.append(data)
  for data in stations:

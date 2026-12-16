@@ -2,8 +2,10 @@ extends RefCounted
 # Per-leg state lives in station space. A planted foot never inherits the
 # translation or rotation of the thorax. +Y and +Z are local up and forward.
 const SOCKET=[Vector3(.223,-.025,.302),Vector3(.287,-.041,.162),Vector3(.300,-.04,.008),Vector3(.258,-.025,-.14)]
-const FAN=[Vector3(.81,0,1.61),Vector3(1.51,0,.81),Vector3(1.56,0,-.41),Vector3(1.08,0,-1.46)]
-const LENGTH=[.147,.498,.138,.417,.386,.162]
+# Lead with the longest pair. Most of the added span sits either side
+# of the knee so the short socket and patella still tuck against the body.
+const FAN=[Vector3(1.04,0,2.52),Vector3(2.13,0,1.29),Vector3(2.22,0,-.65),Vector3(1.31,0,-2.18)]
+const LENGTH=[.147,.704,.149,.614,.575,.237]
 const PAD=.019
 const MARGIN=[0.,.083,.073,.066,.046,.029,PAD]
 const FLEX=[.85,.23,-.37,-.86]
@@ -13,6 +15,7 @@ var side:float
 var pair:int
 var group:int
 var scale_factor:float
+var span_limit=0.
 var joints=PackedVector3Array()
 var foot=Vector3.ZERO
 var normal=Vector3.UP
@@ -33,7 +36,8 @@ func _init(s,j):
  group=(j+int(s<0))%2
  socket=SOCKET[j]*Vector3(s,1,1)
  fan=FAN[j]*Vector3(s,1,1)
- scale_factor=[1.03,1.,.975,1.06][j]
+ scale_factor=[1.105,1.,.975,1.06][j]
+ for length in LENGTH: span_limit+=length*scale_factor
  joints.resize(7)
 
 func foothold(deck,centre,up,out,reach):
@@ -42,11 +46,11 @@ func foothold(deck,centre,up,out,reach):
  var end=centre+reach
  var hit=deck.cast(centre,end)
  if not hit.is_empty():
-  var extra=clampf(end.distance_to(hit.point),0.,1.2)
+  var extra=minf(end.distance_to(hit.point),1.75)
   var sweep=out.slide(hit.normal)
   if sweep.length_squared()<.04: sweep=up.cross(out)*side
-  var along=(sweep.normalized()*.74+up*.63).slide(hit.normal).normalized()
-  var lifted=hit.point+along*extra*.85-hit.normal*.12
+  var along=(sweep.normalized()*.84+up*.54).slide(hit.normal).normalized()
+  var lifted=hit.point+along*extra*.94-hit.normal*.12
   var grip=deck.cast(centre,lifted)
   if not grip.is_empty(): hit=grip
  else:
@@ -91,8 +95,14 @@ func advance(deck,root,chest,velocity,dt,turn,step_time,reset,drop,tuck):
  else:
   # Compare neutral targets, since a braced foot can be well inside its fan.
   var error=expected.distance_to(rest_mark)
-  var overreach=hip.distance_to(foot)>1.84*scale_factor
-  if progress>=1. and (recover or (overreach and error>.08) or (turn==group and error>.17)):
+  var overreach=hip.distance_to(foot)>span_limit*1.04
+  # Release a long leg early if forward motion would catch it behind a
+  # pipe or a doorway before its next turn in the gait.
+  var blocked=false
+  if planted and error>.07 and velocity.length_squared()>.01:
+   var ahead=centre+(velocity*step_time).limit_length(.40)
+   blocked=not deck.cast(ahead,foot).is_empty() or not deck.cast(ahead,joints[5]).is_empty()
+  if progress>=1. and (recover or blocked or (overreach and error>.08) or (turn==group and error>.17)):
    recover=false
    var lead=(velocity*step_time*.95).limit_length(.28)
    var target=foothold(deck,centre,up,out,reach+lead)
@@ -140,7 +150,7 @@ func solve(hip,up,out,dt):
  var chord=joints[5]-joints[1]
  var dist=maxf(.001,chord.length())
  var line=chord/dist
- var pole=(up+normal*.20+out.cross(up)*side*(.13 if pair<2 else -.13)).slide(line)
+ var pole=(up+normal*.20+out.cross(up)*side*(.32 if pair<2 else -.32)).slide(line)
  if pole.length_squared()<.02: pole=out.slide(line)
  if pole.length_squared()<.001: pole=up.cross(out).slide(line)
  pole=pole.normalized()
