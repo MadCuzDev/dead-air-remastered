@@ -1,17 +1,17 @@
 extends Node3D
-# Mesh batches share a chitin finish. The moving segments reuse three meshes.
-const SHELL="362938"
-const PLATE="584045"
-const DARK="170f19"
-const BAND="d59f6e"
-const RUST="af4931"
+# Charcoal velvet and tapered guard hairs share the animated shell batches.
+const SHELL="242327"
+const PLATE="302e30"
+const DARK="19191d"
+const FANG="2a2829"
+var rng=RandomNumberGenerator.new()
 var st
 var vertices=0
 var coat
 var legs=[]
 var jaws=[]
 var body
-var glow
+var eyes=[]
 var phase=0.
 var previous=Vector3.ZERO
 var shade
@@ -31,7 +31,7 @@ func part(parent,geometry):
  return obj
 
 # Revolve a sequence of height / radius pairs around a tapered axis.
-func shell(a,b,profile,col,rings=16,flat=1.0,rough=.32):
+func shell(a,b,profile,col,rings=16,flat=1.0):
  var axis=b-a
  var q=Quaternion(Vector3.UP,axis.normalized())
  var start=vertices
@@ -44,10 +44,8 @@ func shell(a,b,profile,col,rings=16,flat=1.0,rough=.32):
    var x=cos(angle)
    var z=sin(angle)
    var r=p.y*(1.+.028*sin(angle*6.+p.x*2.))
-   var rgb=Color(col)
-   rgb.a=.04
-   st.set_color(rgb)
-   st.set_uv(Vector2(rough,.26))
+   st.set_color(Color(col).srgb_to_linear())
+   st.set_uv(Vector2.ZERO)
    st.set_normal(q*Vector3(x*d.x,-d.y/axis.length(),z*d.x/flat).normalized())
    st.add_vertex(a+axis*p.x+q*Vector3(x*r,0,z*r*flat))
    if i==0: continue
@@ -55,81 +53,142 @@ func shell(a,b,profile,col,rings=16,flat=1.0,rough=.32):
    var v=start+i*rings+(j+1)%rings
    for k in [u-rings,v-rings,u,u,v-rings,v]: st.add_index(k)
 
-func bulb(p,r,c,rough=.32,n=24):
+# A swept ribbon with a shaded root and a tapered tip. No per-hair nodes.
+func hair(root,normal,comb,length):
+ var crosswise=normal.cross(comb)
+ if crosswise.length_squared()<.001: crosswise=normal.cross(Vector3.RIGHT)
+ crosswise=crosswise.normalized()
+ var tangent=crosswise.cross(normal)
+ var spread=rng.randf_range(-.36,.36)
+ var brush=(tangent+crosswise*spread).normalized()
+ var dir=normal*rng.randf_range(.36,.82)+brush*.66
+ var width=brush.rotated(dir.normalized(),rng.randf_range(0.,TAU))*length*.057
+ var shade=rng.randf_range(.044,.124)
+ var tint=Color(shade,shade*.95,shade*.93)
+ var base=root-normal*.003
+ var mid=root+dir*length*.55
+ var tip=root+(dir+brush*.22-normal*.17)*length
+ st.set_uv(Vector2(0,1))
+ st.set_normal((normal-brush*.19).normalized())
+ st.set_color(tint*.28)
+ st.add_vertex(base-width)
+ st.add_vertex(base+width)
+ st.set_color(tint*.67)
+ st.add_vertex(mid-width*.51)
+ st.add_vertex(mid+width*.51)
+ st.set_color(tint)
+ st.add_vertex(tip)
+ for k in [0,1,2,2,1,3,2,3,4]: st.add_index(vertices+k)
+ vertices+=5
+
+func bulb(p,r,c,n=24,count=0,length=.05):
  var steps=[]
- for j in 15:
-  var a=j*PI/14
+ for j in 21:
+  var a=j*PI/20
   steps.append(Vector2(.5-.5*cos(a),r.x*sin(a)))
- shell(p-Vector3.UP*r.y,p+Vector3.UP*r.y,steps,c,n,r.z/r.x,rough)
+ shell(p-Vector3.UP*r.y,p+Vector3.UP*r.y,steps,c,n,r.z/r.x)
+ for j in count:
+  var y=rng.randf_range(-1.,1.)
+  var a=j*2.39996+rng.randf_range(-.18,.18)
+  var w=sqrt(maxf(0.,1.-y*y))
+  var d=Vector3(cos(a)*w,y,sin(a)*w)
+  var root=p+r*d
+  # Keep the corneas clear and comb the facial hairs out from the brow.
+  if root.z>.46:
+   var x=absf(root.x)
+   var mask=Vector2(x,root.y)
+   if mask.distance_to(Vector2(.069,.044))<.082 or mask.distance_to(Vector2(.174,.038))<.054: continue
+   if mask.distance_to(Vector2(.226,.12))<.039 or mask.distance_to(Vector2(.124,.163))<.04: continue
+  var comb=Vector3(signf(root.x)*.42,-.28,-1.)
+  var l=length*rng.randf_range(.51,1.1)*(1.68 if j%13==0 else 1.)
+  hair(root,(d/r).normalized(),comb,l)
 
 func thorn(a,b,r,c):
  shell(a,b,[Vector2(0,r),Vector2(.28,r*.77),Vector2(.71,r*.32),Vector2(1,.0005)],c,8)
+
+# The two smaller feelers have a short pile and a smooth hooked tip.
+func palp(s):
+ var base=Vector3(s*.212,-.046,.405)
+ var joint=Vector3(s*.342,-.126,.588)
+ var tip=Vector3(s*.29,-.26,.686)
+ shell(base,joint,[Vector2(0,.079),Vector2(.32,.087),Vector2(.81,.063),Vector2(1,.045)],SHELL,20)
+ bulb(joint,Vector3(.059,.062,.059),DARK,16,105,.028)
+ shell(joint,tip,[Vector2(0,.049),Vector2(.35,.052),Vector2(.81,.03),Vector2(1,.018)],SHELL,16)
+ thorn(tip,tip+Vector3(-.067*s,-.05,-.014),.019,FANG)
+ var axis=(joint-base).normalized()
+ var side=axis.cross(Vector3.UP).normalized()
+ for i in 260:
+  var t=rng.randf()
+  var n=side.rotated(axis,i*2.39996)
+  hair(base.lerp(joint,t)+n*lerpf(.086,.052,t),n,axis,rng.randf_range(.022,.051))
 
 func link_mesh(k):
  batch()
  var r=[.092,.079,.053][k]
  var c=[SHELL,PLATE,DARK][k]
  var tip=.012 if k==2 else r*.61
- shell(Vector3.ZERO,Vector3.UP,[Vector2(0,r*.6),Vector2(.09,r*1.16),Vector2(.17,r),Vector2(.44,r*.89),Vector2(.78,r*.57),Vector2(.86,r*.71),Vector2(1,tip)],c,20,.86)
- bulb(Vector3.ZERO,Vector3(r,r*.9,r),PLATE,.24,16)
- for h in [.17,.25,.75]:
-  var w=r*(1.02 if h<.5 else .63)
-  shell(Vector3.UP*h,Vector3.UP*(h+.053),[Vector2(0,w),Vector2(.48,w*1.04),Vector2(1,w*.96)],BAND if h==.17 else RUST,16,.87)
- for j in 11:
-  var a=2.4*j
-  var outward=Vector3(cos(a),0,sin(a))
-  var t=.12+j*.069
-  var p=Vector3.UP*t+outward*r*(.82-.44*t)
-  thorn(p,p+outward*r*(1.3 if j%3==0 else .72)+Vector3.UP*.14,r*.18,PLATE)
+ var shape=[Vector2(0,r*.6),Vector2(.09,r*1.16),Vector2(.17,r),Vector2(.44,r*.89),Vector2(.78,r*.57),Vector2(.86,r*.71),Vector2(1,tip)]
+ shell(Vector3.ZERO,Vector3.UP,shape,c,24,.86)
+ bulb(Vector3.ZERO,Vector3(r,r*.9,r),PLATE,18,110,.039)
+ for j in [640,510,375][k]:
+  var t=rng.randf_range(.012,.985)
+  var index=1
+  while t>shape[index].x: index+=1
+  var a=shape[index-1]
+  var b=shape[index]
+  var radius=lerpf(a.y,b.y,inverse_lerp(a.x,b.x,t))
+  var theta=j*2.39996+rng.randf_range(-.18,.18)
+  var normal=Vector3(cos(theta),0,sin(theta))
+  var root=Vector3.UP*t+normal*Vector3(1,0,.86)*radius
+  var length=rng.randf_range(.028,.067)*(1.54 if j%11==0 else 1.)*(1.-.3*t)
+  hair(root,normal,Vector3.UP,length)
  return st.commit()
 
 func build(world):
- coat=world.metal("beast")
+ rng.seed=6381
+ coat=ShaderMaterial.new()
+ coat.shader=preload("res://weaver_coat.gdshader")
+ coat.set_shader_parameter("grain",preload("res://art/patina.jpg"))
+ var glass=ShaderMaterial.new()
+ glass.shader=preload("res://weaver_eye.gdshader")
+ var sphere=SphereMesh.new()
+ sphere.radial_segments=48
+ sphere.rings=24
+ sphere.radius=1.
+ sphere.height=2.
  body=world.group(self)
  batch()
- bulb(Vector3(0,.17,-.42),Vector3(.46,.43,.59),SHELL,.25,38)
- bulb(Vector3(0,0,.09),Vector3(.36,.278,.486),DARK,.36,36)
- bulb(Vector3(0,.018,.39),Vector3(.307,.227,.225),PLATE,.21,36)
+ bulb(Vector3(0,.17,-.42),Vector3(.46,.43,.59),SHELL,48,5800,.072)
+ bulb(Vector3(0,0,.09),Vector3(.36,.278,.486),DARK,40,2250,.059)
+ bulb(Vector3(0,.018,.39),Vector3(.307,.227,.225),SHELL,40,3500,.041)
  for s in [-1,1]:
-  # Raised bands and guard hairs down the abdomen.
-  for i in 7:
-   var z=-.84+i*.108
-   var f=sqrt(1.-pow((z+.42)/.59,2.))
-   var p=Vector3(.035*s,.17+.435*f,z)
-   var m=Vector3(.34*f*s,.17+.30*f,z+.091)
-   thorn(m,p,.044,BAND if i%3==1 else RUST)
-   thorn(m,Vector3(.48*f*s,.11,z+.03),.035,PLATE)
-   thorn(m,m+Vector3(s*.11,.16,-.09),.028,DARK)
-  for j in 28:
-   var phase_j=j*.84
-   var x=sin(phase_j)*.13+.19
-   var p=Vector3(x*s,.152*cos(phase_j),.3-j*.019)
-   thorn(p,p+Vector3(s*.19,cos(phase_j)*.15,-.09),.012,PLATE)
   for i in 4:
    var x=[.069,.174,.226,.124][i]*s
    var y=[.044,.038,.12,.163][i]
    var z=[.601,.561,.46,.515][i]
    var r=[.061,.039,.028,.027][i]
-   bulb(Vector3(x,y,z),Vector3.ONE*r*1.26,DARK,.15,16)
-   var lens=world.orb(body,x,y+.006,z+r*.79,r*1.8,r*1.83,r*1.28,"ff3b12")
-   lens.material_override=world.bright("ff3914",5.8 if i==0 else 3.)
-  var joint=Vector3(s*.215,-.049,.405)
-  var elbow=Vector3(s*.366,-.128,.64)
-  thorn(joint,elbow,.098,PLATE)
-  thorn(elbow,elbow+Vector3(-s*.098,-.143,.101),.055,BAND)
+   bulb(Vector3(x,y,z),Vector3.ONE*r*1.26,DARK,20)
+   var lens=part(body,sphere)
+   lens.name="Cornea"+str(eyes.size())
+   lens.position=Vector3(x,y+.006,z+r*.86)
+   lens.scale=Vector3(1.,1.,.94)*r
+   lens.material_override=glass
+   eyes.append(lens)
+  palp(s)
  part(body,st.commit())
  for s in [-1,1]:
   var jaw=world.group(body,Vector3(.114*s,-.065,.511))
   jaws.append([jaw,s])
   batch()
-  bulb(Vector3(0,-.044,.061),Vector3(.092,.134,.102),SHELL,.2)
+  bulb(Vector3(0,-.044,.061),Vector3(.092,.134,.102),SHELL,24,390,.033)
   var hook=Vector3(s*.011,-.234,.162)
-  thorn(Vector3(0,-.089,.115),hook,.061,BAND)
-  thorn(hook,Vector3(-s*.082,-.318,.087),.026,BAND)
-  for i in 4: thorn(Vector3(0,-i*.03,.129),Vector3(-s*.066,-.088-i*.03,.173),.018,RUST)
+  shell(Vector3(0,-.086,.115),hook,[Vector2(0,.056),Vector2(.28,.062),Vector2(.82,.041),Vector2(1,.03)],FANG,18)
+  bulb(hook,Vector3.ONE*.033,FANG,16)
+  var bend=Vector3(-s*.029,-.302,.144)
+  shell(hook,bend,[Vector2(0,.031),Vector2(.61,.026),Vector2(1,.017)],FANG,14)
+  thorn(bend,Vector3(-s*.109,-.352,.076),.018,FANG)
+  for i in 4: thorn(Vector3(0,-i*.03,.129),Vector3(-s*.066,-.088-i*.03,.173),.018,DARK)
   part(jaw,st.commit())
- glow=world.light(body,Vector3(0,.07,.76),"ff3e12",.092,1.4)
- glow.light_volumetric_fog_energy=.08
  var pieces=[link_mesh(0),link_mesh(1),link_mesh(2)]
  for side in [-1,1]:
   for j in 4:
@@ -197,7 +256,6 @@ func animate(t,dt,sim,menu):
  body.position=Vector3(0,.71+pulse*.044-(.16 if ready else .32)*wind+(.14 if rushing else 0.),-.15*wind)
  body.rotation.x=.032*sin(t*2.)-(.44 if ready else .19)*wind
  body.rotation.z=.046*sin(phase) if walking else .026*sin(t*2.2)
- glow.light_energy=.1+.046*pulse+wind*.88
  for pair in jaws:
   pair[0].rotation.z=pair[1]*(.14+.16*sin(t*4.7)+wind*.58+(.37 if rushing else 0.))
  for leg in legs:

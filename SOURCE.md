@@ -59,6 +59,10 @@ The host tracks the body centre on the station grid and sends the surface, eleva
 
 Run `godot --headless --path game --script ../qa/surfaces.gd` to check wall clearance, rotation, overhead pursuit, aiming, synchronized poses and dodging. The four-player and late-join tests also check wall and ceiling orientation.
 
+## Weaver materials
+
+The Weaver uses a matte coat shader and separate glossy corneas. The eyes reflect scene lighting and have no emission. The model builds tapered hairs once using a private seeded random generator. Each group of leg segments shares its mesh across all eight legs. Run `godot --headless --path game --script ../qa/coat.gd` to check strand counts, mesh reuse and the absence of attached lights.
+
 ## Mouse input
 
 Run `bash qa/sensitivity.sh` on Linux to check the menu controls, both camera axes and persistence across launches with an isolated settings file. The HUD displays integer percentages. The settings file retains the existing multiplier format, where 1.0 means 100%. Mouse look uses screen_relative so viewport stretch does not affect the rotation per mouse count.

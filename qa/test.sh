@@ -2,6 +2,7 @@
 set -eu
 godot --headless --path game --script ../tests.gd
 godot --headless --path game --script ../qa/weaver.gd
+godot --headless --path game --script ../qa/coat.gd
 godot --headless --path game --script ../qa/surfaces.gd
 pids=()
 for u in host alpha beta charlie; do
