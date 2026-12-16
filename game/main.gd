@@ -189,6 +189,7 @@ func leave(reason=""):
  if world.is_inside_tree():
   for a in world.consoles: a[0].queue_free()
   world.consoles=[]
+  world.footholds.clear_stations()
  page("title")
  notify(reason)
 

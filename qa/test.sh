@@ -5,6 +5,7 @@ godot --headless --path game --script ../qa/compile.gd
 godot --headless --path game --script ../qa/difficulty.gd
 godot --headless --path game --script ../qa/weaver.gd
 godot --headless --path game --script ../qa/coat.gd
+godot --headless --path game --script ../qa/legs.gd
 godot --headless --path game --script ../qa/surfaces.gd
 pids=()
 for u in host alpha beta charlie; do

@@ -1,5 +1,6 @@
 extends Node3D
 # Charcoal velvet and tapered guard hairs share the animated shell batches.
+const Limb=preload("res://weaver_leg.gd")
 const SHELL="242327"
 const PLATE="302e30"
 const DARK="19191d"
@@ -13,7 +14,12 @@ var jaws=[]
 var body
 var eyes=[]
 var phase=0.
-var previous=Vector3.ZERO
+var deck
+var feet=[]
+var clearance=Vector3.ZERO
+var last_pose=Transform3D.IDENTITY
+var speed=Vector3.ZERO
+var started=false
 var shade
 var off_floor=false
 var centre=Vector3.ZERO
@@ -124,13 +130,15 @@ func palp(s):
 
 func link_mesh(k):
  batch()
- var r=[.092,.079,.053][k]
- var c=[SHELL,PLATE,DARK][k]
- var tip=.012 if k==2 else r*.61
- var shape=[Vector2(0,r*.6),Vector2(.09,r*1.16),Vector2(.17,r),Vector2(.44,r*.89),Vector2(.78,r*.57),Vector2(.86,r*.71),Vector2(1,tip)]
- shell(Vector3.ZERO,Vector3.UP,shape,c,24,.86)
- bulb(Vector3.ZERO,Vector3(r,r*.9,r),PLATE,18,110,.039)
- for j in [640,510,375][k]:
+ # Coxa, femur, short patella, tibia, metatarsus and pointed tarsus.
+ var r=[.092,.080,.073,.067,.047,.028][k]
+ var c=[DARK,SHELL,PLATE,SHELL,DARK,SHELL][k]
+ var tip=[.92,.84,.91,.72,.55,.15][k]*r
+ var shape=[Vector2(0,r*.83),Vector2(.10,r*1.05),Vector2(.31,r),Vector2(.67,r*.85),Vector2(.86,tip*1.06),Vector2(1,tip)]
+ shell(Vector3.ZERO,Vector3.UP,shape,c,16,.83)
+ var cap=r/Limb.LENGTH[k]
+ bulb(Vector3.ZERO,Vector3(r,cap*.88,r*.91),PLATE,12,0)
+ for j in [85,505,96,418,342,90][k]:
   var t=rng.randf_range(.012,.985)
   var index=1
   while t>shape[index].x: index+=1
@@ -141,7 +149,7 @@ func link_mesh(k):
   var normal=Vector3(cos(theta),0,sin(theta))
   var root=Vector3.UP*t+normal*Vector3(1,0,.86)*radius
   var length=rng.randf_range(.028,.067)*(1.54 if j%11==0 else 1.)*(1.-.3*t)
-  hair(root,normal,Vector3.UP,length)
+  hair(root,normal,Vector3.UP,length*(.63 if k in [0,2,5] else 1.))
  return st.commit()
 
 func build(world):
@@ -189,18 +197,26 @@ func build(world):
   thorn(bend,Vector3(-s*.109,-.352,.076),.018,FANG)
   for i in 4: thorn(Vector3(0,-i*.03,.129),Vector3(-s*.066,-.088-i*.03,.173),.018,DARK)
   part(jaw,st.commit())
- var pieces=[link_mesh(0),link_mesh(1),link_mesh(2)]
+ deck=world.footholds
+ var pieces=[]
+ for k in 6: pieces.append(link_mesh(k))
  for side in [-1,1]:
   for j in 4:
    var links=[]
    for piece in pieces: links.append(part(self,piece))
    legs.append([side,j,links])
+   feet.append(Limb.new(side,j))
 
 func span(node,a,b):
  var axis=b-a
  node.position=a
- node.quaternion=Quaternion(Vector3.UP,axis.normalized())
- node.scale=Vector3(1,axis.length(),1)
+ var direction=axis.normalized()
+ if direction.length_squared()<.01: direction=Vector3.UP
+ var across=node.basis.x.slide(direction)
+ if across.length_squared()<.001: across=direction.cross(Vector3.UP)
+ if across.length_squared()<.001: across=direction.cross(Vector3.BACK)
+ across=across.normalized()
+ node.basis=Basis(across,direction*maxf(.001,axis.length()),across.cross(direction))
 
 func apply_surface(sim,dt):
  # Interpolate the body centre, then derive the pivot so it stays on the surface.
@@ -213,81 +229,49 @@ func apply_surface(sim,dt):
  position=centre-basis.y*sim.BACK
  off_floor=true
 
-func contact(sim,point,lift):
- # Reach around the floor/wall and wall/ceiling seams. Test in world space,
- # including the inverted basis, so the feet stay inside the current corridor.
- var world_point=transform*point
- var n=basis.y
- if absf(n.y)<.999:
-  var toward=Vector3(-n.x,0,-n.z).normalized()
-  var side=Vector3(-toward.z,0,toward.x)
-  var relative=world_point-centre
-  var offset=relative.dot(side)
-  var wall_gap=sim.WALL_OFFSET-relative.dot(toward)
-  var rack_gap=sim.RACK-world_point.y
-  if world_point.y<wall_gap:
-   world_point.y=.025+lift
-  elif rack_gap<wall_gap:
-   world_point.y=sim.RACK-.025-lift
-  else:
-   world_point+=toward*(wall_gap-.025-lift)
-  for k in 6:
-   var test=Vector2(world_point.x,world_point.z)
-   if sim.free_at(test,.012): break
-   world_point-=side*offset*.22
-   offset*=.78
-  world_point.y=clampf(world_point.y,.026,sim.RACK-.026)
- return transform.affine_inverse()*world_point
-
 func animate(t,dt,sim,menu):
  var dropping=not menu and sim.surface==sim.DROP
  var ready=not menu and sim.surface==sim.AMBUSH
  if shade: shade.visible=not off_floor or (absf(basis.y.y)>.999 and not dropping)
- var step=position.distance_to(previous)
- previous=position
+ var root=transform
+ var step=root.origin.distance_to(last_pose.origin)
+ var reset=not started or step>1.15 or last_pose.basis.y.dot(root.basis.y)<.42
+ started=true
+ var motion=(root.origin-last_pose.origin)/maxf(.001,dt)
+ var turning=root.basis.z.distance_to(last_pose.basis.z)/maxf(.001,dt)
+ speed=Vector3.ZERO if reset else speed.lerp(motion,minf(dt*19.,1.))
+ last_pose=root
  var charge=not menu and sim.crouch>0
  var rushing=not menu and sim.rush>0
  var walking=not menu and not sim.pinned and sim.rest<=0 and not charge and step>.0001
- if walking and not dropping: phase=fmod(phase+minf(step,.34)*6.8,TAU)
+ var stride_time=clampf(.37/maxf(speed.length()+turning,.5),.046,.152)
+ if not sim.pinned: phase=fmod(phase+PI*dt/(stride_time*1.07),TAU)
  var wind=1.-sim.crouch/sim.WINDUP if charge else 0.
  if ready: wind=clampf(sim.elapsed/sim.WARNING,0.,1.)
  var tuck=sin(PI*sim.elapsed/sim.FALL) if dropping else 0.
  var pulse=.5+.5*sin(t*2.6)
- body.position=Vector3(0,.71+pulse*.044-(.16 if ready else .32)*wind+(.14 if rushing else 0.),-.15*wind)
+ var height=.545+.028*pulse-.126*wind+(.08 if rushing else 0.)
+ if off_floor: height+=.095
+ body.position=Vector3(0,height,-.105*wind)
  body.rotation.x=.032*sin(t*2.)-(.44 if ready else .19)*wind
  body.rotation.z=.046*sin(phase) if walking else .026*sin(t*2.2)
  for pair in jaws:
   pair[0].rotation.z=pair[1]*(.14+.16*sin(t*4.7)+wind*.58+(.37 if rushing else 0.))
- for leg in legs:
-  var s=leg[0]
-  var j=leg[1]
-  var links=leg[2]
-  var beat=phase+j*PI+(.0 if s>0 else PI)
-  var lift=maxf(0.,sin(beat)) if walking else 0.
-  var stride=cos(beat)*.31 if walking else 0.
-  var reach=[.91,1.42,1.43,1.10][j]
-  var z=[1.09,.41,-.42,-1.19][j]
-  var hip=body.position+Vector3(.216*s,0,.279-j*.164)
-  # Fold outer joints inward next to a bulkhead.
-  if not menu and absf(basis.y.y)>.995 and not dropping:
-   var side=Vector2(basis.x.x,basis.x.z)*s
-   var fore=Vector2(basis.z.x,basis.z.z)*(z+stride)
-   var origin=Vector2(position.x,position.z)
-   for k in 5:
-    if sim.free_at(origin+side*reach+fore,.16): break
-    reach*=.82
-    z*=.86
-    fore*=.86
-  reach*=1.-.42*tuck
-  z*=1.-.36*tuck
-  if dropping: stride=0.
-  var knee=Vector3(s*(reach*[.65,.83,.94,.77][j]+.05*wind),[1.34,1.59,1.21,1.45][j]+lift*.097-(.16 if ready else .32)*wind+.034*sin(t*2.+j),z*.69+stride*.6)
-  var foot=Vector3(s*reach,.023+lift*.29,z+stride)
-  if dropping:
-   foot.y+=tuck*.54
-  elif off_floor and sim.surface==sim.WALL:
-   foot=contact(sim,foot,lift*.29)
-  var ankle=knee.lerp(foot,.61)+Vector3(.136*s,0,-.097)
-  span(links[0],hip,knee)
-  span(links[1],knee,ankle)
-  span(links[2],ankle,foot)
+ deck.around(root.origin)
+ # Give the sockets room beside protruding pipes and cabinets. This is
+ # visual only, so the replicated centre and attack distances stay intact.
+ var origin=root*body.position
+ var push=Vector3.ZERO
+ for dir in [Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD,Vector3.BACK]:
+  var hit=deck.cast(origin,origin+dir*.51)
+  if hit: push-=dir*maxf(0.,.51-origin.distance_to(hit.point))
+ clearance=push if reset else clearance.lerp(push,minf(dt*24.,1.))
+ body.position+=root.basis.transposed()*clearance.limit_length(.28)
+ var chest=root*body.transform
+ var local=root.affine_inverse()
+ for i in feet.size():
+  var limb=feet[i]
+  limb.advance(deck,root,chest,speed,dt,int(phase>=PI),stride_time,reset,dropping,tuck)
+  var links=legs[i][2]
+  for j in links.size():
+   span(links[j],local*limb.joints[j],local*limb.joints[j+1])

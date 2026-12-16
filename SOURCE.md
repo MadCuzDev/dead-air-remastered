@@ -61,6 +61,10 @@ Run `bash qa/test.sh` for simulation checks and a four-player selection test. Us
 
 The host tracks the body centre on the station grid and sends the surface, elevation, orientation and attack time in snapshots. The Weaver climbs beside solid walls, follows their length and turns onto the underside of the service racks. It chooses a landing point before the warning sound. A drop cannot capture an operator until the Weaver reaches the floor. Pinning uses a three-dimensional cone while climbing or diving.
 
+Each client animates the eight legs locally. In `game/weaver_leg.gd` each foot holds a world-space contact while the six links bend. Alternating groups release, swing and replant as the torso moves. The rig probes the floor, wall, rack or intervening prop and checks the path of each link. `game/footholds.gd` caches triangle meshes for static pieces and rebuilds the relay list between rounds. Moving fan blades and loose debris are excluded. These visual adjustments leave the host's movement and capture rules unchanged.
+
+Run `godot --headless --path game --script ../qa/legs.gd` for the stance, walking, valve bank, climb and landing checks. Append `-- sweep` to sample all climb routes. The crossing check follows each link's centre line. It cannot detect every graze by the coat or the outside of a joint.
+
 Run `godot --headless --path game --script ../qa/surfaces.gd` to check wall clearance, rotation, overhead pursuit, aiming, synchronized poses and dodging. The four-player and late-join tests also check wall and ceiling orientation.
 
 ## Weaver materials

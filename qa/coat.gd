@@ -24,7 +24,8 @@ func _initialize():
    strands+=hairs/5
    triangles+=arrays[Mesh.ARRAY_INDEX].size()/3
  for leg in spider.legs:
-  for k in 3:
+  ok=ok and leg[2].size()==6
+  for k in 6:
    ok=ok and leg[2][k].mesh==spider.legs[0][2][k].mesh
  ok=ok and eyes==8 and strands>15000 and triangles<150000
  print(eyes," reflective eyes, ",strands," strands, ",triangles," coat triangles. Passed ",ok)

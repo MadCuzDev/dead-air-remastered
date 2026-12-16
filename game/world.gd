@@ -13,6 +13,7 @@ var consoles=[]
 var monster
 var listener
 var weaver
+var footholds=preload("res://footholds.gd").new()
 var armature=[]
 var eye
 var seeker
@@ -191,6 +192,8 @@ func prop(g,k,p=Vector3.ZERO,style="cast"):
  a.mesh=model_cache[k]
  a.material_override=metal(style)
  a.position=p
+ if k in ["overhead","loops","flex","bulkhead","trim","fan_case","switches","oxygen","valves","louvre","locker","sconce","troffer","lift","console"]:
+  footholds.add(a,k=="console")
  return a
 
 func bright(col,amount):
@@ -260,6 +263,7 @@ func build_deck():
    if across:duct.rotation.y=PI/2
    var floor_panel=mesh(duct,3,Vector3.ZERO,Vector3(C+.003,C+.003,1.),"10181b")
    floor_panel.rotation.x=-PI/2
+   footholds.add(floor_panel)
    floor_panel.material_override=panel("plate")
    prop(duct,"overhead")
    if rng.randf()<.37 or c in [Vector2(8,14),Vector2(3,3)]:prop(duct,"loops",Vector3(-.47,.126,-.13))
@@ -275,7 +279,7 @@ func build_deck():
     if z==3 or (across and x!=8):a.rotation.y=PI/2
     prop(a,"bulkhead",Vector3(0,0,-.64))
     if c in [Vector2(8,14),Vector2(3,3)]:
-     box(a,0,2.71,0,2.16,.27,.15,"121a1b")
+     footholds.add(box(a,0,2.71,0,2.16,.27,.15,"121a1b"))
      for side in [-1,1]:
       label3(a,"DECK    /    06",0,2.709,side*.083,.14,"e8dbb2").rotation.y=PI if side<0 else 0
    if (x*7+z*3)%11==0 or c in [Vector2(4,3),Vector2(8,13),Vector2(8,11)]:
@@ -294,7 +298,9 @@ func wall(parent,c,d):
  var g=group(parent,v(d*1.8))
  g.rotation.y=-Vector2.UP.angle_to(d)
  var hull="hull2" if c.y<6 else "hull"
- mesh(g,3,Vector3(0,1.675,.001),Vector3(3.604,3.351,1.),"111111").material_override=panel(hull)
+ var plate=mesh(g,3,Vector3(0,1.675,.001),Vector3(3.604,3.351,1.),"111111")
+ plate.material_override=panel(hull)
+ footholds.add(plate)
  prop(g,"trim")
  if (c.y==15 and c.x==8) or (d==Vector2.UP and c in Sim.SPOTS[0]+Sim.SPOTS[1]+Sim.SPOTS[2]):return
  var variant=rng.randi()%11
@@ -329,7 +335,7 @@ func wall(parent,c,d):
   var number="06" if c.y>12 else "%02d"%int(1+c.y)
   label3(g,number,-.47,1.89,.017,.99,"c3a982" if c.y<6 else "b05828",BOLD,true)
   label3(g,"NORTH   /   ATLANTIC",-.47,1.25,.018,.119,"f0e3c4",MONO,true)
-  box(g,.65,1.78,.06,.58,.88,.107,"202b29")
+  footholds.add(box(g,.65,1.78,.06,.58,.88,.107,"202b29"))
   box(g,.65,1.958,.117,.53,.27,.019,"a66222")
   label3(g,"DANGER",.65,1.962,.131,.149,"190f09",BOLD,true)
   label3(g,"HIGH\nVOLTAGE",.65,1.579,.132,.115,"e2dcc3",BOLD,true)
@@ -385,6 +391,7 @@ func radio(cam):
  return root
 
 func stations(state):
+ footholds.clear_stations()
  for a in consoles:a[0].queue_free()
  consoles=[]
  for i in 3:
@@ -491,6 +498,7 @@ func update(sim,me,cam,dt,menu):
   if spider: weaver.off_floor=false
  if spider:
   if monster.visible: weaver.animate(t,dt,sim,menu)
+  else: weaver.started=false
  else:
   var waiting=menu or sim.pinned or sim.rest>0
   var stride=sin(t*9)
