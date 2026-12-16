@@ -1,0 +1,52 @@
+# Dead Air Remastered
+
+Open game/project.godot with Godot 4.8 Standard and press F5. Everything needed to play is in game/. No package installation or external service is required. The main scene builds the station, animated crew, Listener, lighting and interface at runtime. The editor viewport starts empty.
+
+## Project guide
+
+- main.gd handles menus, local control, connection lifecycle, host updates and client prediction.
+- sim.gd contains the fixed deck plan, shared rules, grid collision, tracking, pathfinding, rescue and extraction. Distances are metres. The second axis of simulation positions corresponds to 3D Z.
+- world.gd builds the environment, characters and props. The desktop renderer uses Forward+. The surface and patina shaders handle the deck, architecture and weathered equipment. The CRT and steam shaders animate the relay monitors and vent plumes. The screen shader adds grain and distortion.
+- ui.gd draws the HUD and menus. sound.gd mixes the cues and spatial footfalls.
+
+To iterate on the map, edit MAP and SPOTS together. Each console sits against the north wall of its cell. The host runs the simulation, accepts client input and broadcasts compressed snapshots. Both sides must have matching scripts and RPC definitions. Test on loopback by opening two copies and joining 127.0.0.1.
+
+## Build and tests
+
+Run the following from the directory containing this file. Use Godot 4.8 with matching export templates for desktop releases. On Windows, substitute your Godot console executable for godot.
+
+```
+godot --headless --path game --import
+godot --headless --path game --script ../tests.gd
+mkdir dist
+godot --headless --path game --export-release Windows
+godot --headless --path game --export-release Linux
+```
+
+The tests check all possible relay sites, revival, synchronization encoding, focus, tuning, lift conditions and both solo captures. The export presets embed the game data in each executable. Include the engine notices, font licenses and PLAY.txt when sharing a build.
+
+The optional assets.py generator uses Python with numpy, scipy and Pillow. Run it from this directory only if you want to regenerate the procedural textures and synthesized sounds. It overwrites the corresponding art and audio files. The generated files are already included.
+
+
+## Art pipeline
+
+The mesh and material sources are in tools/. The project already includes all generated assets. To rebuild the art from the archive root, install numpy, scipy, Pillow, scikit-image and fast-simplification in a Python environment. Then run these scripts individually.
+
+```
+python tools/surfaces.py
+python tools/modules.py
+python tools/rooms.py
+python tools/equipment.py
+python tools/crew.py
+python tools/listener.py
+```
+
+The generators use foundry.py for geometry and write files to game/art and game/models. Each .meshdata file contains two little-endian int32 counts for vertices and indices, followed by separate float32 arrays for positions, normals, colors with edge wear and material parameters, then int32 triangle indices. Keep the .meshdata export filter enabled in both presets.
+
+## Local co-op checks
+
+On Linux with Godot on the path, run `bash qa/test.sh` for four peers and pings or `bash qa/duo.sh` for a simulated two-player shift. These tests need UDP port 27606 free. The two bots make independent decisions and can lose. The final two numbers on a FINISHED line give locked relay count and result. A result of 1 means extraction succeeded.
+
+## Mouse input
+
+Run `bash qa/sensitivity.sh` on Linux to check the menu controls, both camera axes and persistence across launches with an isolated settings file. The HUD displays integer percentages. The settings file retains the existing multiplier format, where 1.0 means 100%. Mouse look uses screen_relative so viewport stretch does not affect the rotation per mouse count.

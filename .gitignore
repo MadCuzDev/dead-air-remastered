@@ -1,0 +1,10 @@
+# Godot generated files
+.godot/
+.import/
+.export/
+# Python caches
+__pycache__/
+*.pyc
+# Editor/OS metadata
+.DS_Store
+Thumbs.db

@@ -1,0 +1,73 @@
+DEAD AIR     /     STATION 06     /     REMASTERED
+A short first-person horror game for 1–4 players
+
+The last weather report from Station 06 was a recording of your crew.
+It aired three days before you arrived.
+
+Find three amber radio consoles. Match their carrier frequencies and return
+every operator to the lift. The Listener wakes when you lock the first
+relay or spend 50 seconds on the deck. Static gets louder as it approaches.
+
+QUICK START
+
+Extract the ZIP. Run DeadAir.exe on Windows x64. For the Linux x64 build,
+run ./DeadAir.x86_64 (chmod +x DeadAir.x86_64 if needed). The program
+includes its own engine. For the full effects, use a modern desktop GPU
+with Vulkan support and current drivers. The game uses Godot Forward+.
+If performance is low, try a smaller window with F11 and resize it.
+Start with Solo Shift, or open the Field Manual from the title screen.
+
+Contains sudden sounds, light flicker, moving camera effects and jump scares.
+Settings > Reduced FX removes the attack close-up, lamp flicker, blackouts
+and head bob, and lowers screen distortion. Start with moderate audio.
+
+CO-OP
+
+1. Use the same game version on every computer. The host chooses Host Co-op,
+   sets a call sign and selects Open Lobby.
+2. Friends select Join Crew and enter the host's reachable IPv4 address.
+   For a shared LAN, use the host's LAN address shown in the lobby. For
+   remote play, a shared private VPN such as Tailscale works with the host's
+   VPN address. No port number goes in the address box.
+3. The host selects Start Shift. Players can also join during play.
+   Only the host can start the next shift. If the host leaves, the game ends.
+
+The game uses direct connections over UDP 27606. Play with trusted people.
+If a connection fails, check the host's firewall permission for this game
+on your private network and confirm you have the right network address.
+127.0.0.1 is only for testing on one computer. There is no matchmaking,
+account service, voice chat or hosted relay. Use Q for team pings.
+
+CONTROLS
+
+Mouse         Look. Open Settings from the title screen or press Esc during
+              play and choose Settings. Drag Mouse Sensitivity from 1% to
+              400%, use the minus and plus buttons for 1% steps, or choose
+              Reset for 100%. The game saves your choice automatically.
+              This version uses unscaled mouse motion, so the same setting
+              can feel different from earlier builds outside 1280 x 720.
+W A S D       Walk
+Shift         Sprint while moving. Rest to recover stamina.
+Tab           Hold to view the deck plan. You can keep moving.
+F             Toggle the flashlight. Darkness shortens detection range.
+Right mouse   Hold and aim at the Listener to pin it within 15 metres.
+              Release to recharge. If overheated, wait for about 40%.
+E             Hold near a console while facing it. While holding E, use A
+              or D until the cursor is in the orange band. Keep holding E
+              until the lock bar fills. You can finish a teammate's tuning.
+E             Hold near a downed operator to revive them.
+Q             Ping ahead, or call for help when downed.
+Esc           Open the menu. Solo pauses. Co-op continues.
+F11           Switch between windowed and fullscreen.
+
+TIPS
+
+Take turns pinning the Listener. One operator can keep watch while someone
+else tunes. Sprinting and tuning make noise. A successful lock briefly
+stalls a pursuing Listener. The deck lights turn red after the last lock.
+Use the lift marker to get back. You must revive anyone left behind.
+
+Solo gives you one emergency recall. The second capture ends your shift.
+Each shift rerolls relay locations and carrier frequencies on one fixed deck.
+
+Built with Godot 4.8. Engine and typeface notices are in the Notices folder.
