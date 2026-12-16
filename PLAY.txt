@@ -5,7 +5,7 @@ The last weather report from Station 06 was a recording of your crew.
 It aired three days before you arrived.
 
 Find three amber radio consoles. Match their carrier frequencies and return
-every operator to the lift. The Listener wakes when you lock the first
+every operator to the lift. The monster wakes when you lock the first
 relay or spend 50 seconds on the deck. Static gets louder as it approaches.
 
 QUICK START
@@ -15,7 +15,14 @@ run ./DeadAir.x86_64 (chmod +x DeadAir.x86_64 if needed). The program
 includes its own engine. For the full effects, use a modern desktop GPU
 with Vulkan support and current drivers. The game uses Godot Forward+.
 If performance is low, try a smaller window with F11 and resize it.
-Start with Solo Shift, or open the Field Manual from the title screen.
+Choose Monster on the title screen to switch between the Listener and
+the Weaver. Your choice saves automatically. Select Solo Shift to play.
+The host can also change the monster in the lobby before starting.
+All players should run version 1.2. Late joiners get the host's choice.
+
+The Listener follows noise and gives chase. The Weaver is a giant spider.
+When it crouches and clicks, sidestep or hold right mouse on it. Its rush
+travels straight ahead. Use the pause after a missed rush to escape.
 
 Contains sudden sounds, light flicker, moving camera effects and jump scares.
 Settings > Reduced FX removes the attack close-up, lamp flicker, blackouts
@@ -50,7 +57,7 @@ W A S D       Walk
 Shift         Sprint while moving. Rest to recover stamina.
 Tab           Hold to view the deck plan. You can keep moving.
 F             Toggle the flashlight. Darkness shortens detection range.
-Right mouse   Hold and aim at the Listener to pin it within 15 metres.
+Right mouse   Hold and aim at the monster to pin it within 15 metres.
               Release to recharge. If overheated, wait for about 40%.
 E             Hold near a console while facing it. While holding E, use A
               or D until the cursor is in the orange band. Keep holding E
@@ -62,9 +69,9 @@ F11           Switch between windowed and fullscreen.
 
 TIPS
 
-Take turns pinning the Listener. One operator can keep watch while someone
+Take turns pinning the monster. One operator can keep watch while someone
 else tunes. Sprinting and tuning make noise. A successful lock briefly
-stalls a pursuing Listener. The deck lights turn red after the last lock.
+stalls a pursuing monster. The deck lights turn red after the last lock.
 Use the lift marker to get back. You must revive anyone left behind.
 
 Solo gives you one emergency recall. The second capture ends your shift.

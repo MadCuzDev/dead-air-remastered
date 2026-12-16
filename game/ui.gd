@@ -102,6 +102,9 @@ func back():
  main.save()
  main.page("pause" if main.mode=="settings" else "title")
 
+func monster_button(y):
+ btn(y,"MONSTER     /     "+Sim.NAMES[main.sim.kind],main.cycle_monster)
+
 func refresh():
  for a in get_children():
   a.hide()
@@ -112,12 +115,13 @@ func refresh():
  offset=Vector2((size.x-1280)*.5,(size.y-720)*.5)
  match main.mode:
   "title":
-   btn(300,"SOLO SHIFT",func(): main.start(false),true)
-   btn(358,"HOST CO-OP",func(): main.page("host"))
-   btn(416,"JOIN CREW",func(): main.page("join"))
-   btn(487,"FIELD MANUAL",func(): main.page("guide"),false,90,187)
-   btn(487,"SETTINGS",func(): main.page("options"),false,285,187)
-   btn(545,"QUIT",main.shutdown,false,90,125)
+   monster_button(286)
+   btn(346,"SOLO SHIFT",func(): main.start(false),true)
+   btn(403,"HOST CO-OP",func(): main.page("host"))
+   btn(460,"JOIN CREW",func(): main.page("join"))
+   btn(517,"FIELD MANUAL",func(): main.page("guide"),false,90,187)
+   btn(517,"SETTINGS",func(): main.page("options"),false,285,187)
+   btn(574,"QUIT",main.shutdown,false,90,125)
   "host","join":
    field(300,main.nick,func(s): main.nick=s)
    if main.mode=="join": field(395,main.address,func(s): main.address=s)
@@ -128,7 +132,9 @@ func refresh():
    btn(538,"BACK",back)
   "connecting": btn(500,"CANCEL",func(): main.leave())
   "lobby":
-   if main.hosting: btn(504,"START SHIFT",main.deploy,true)
+   if main.hosting:
+    monster_button(385)
+    btn(504,"START SHIFT",main.deploy,true)
    btn(564,"DISCONNECT",func(): main.leave())
   "guide": btn(584,"BACK",back)
   "options","settings":
@@ -183,8 +189,12 @@ func _draw():
   "title":
    txt(86,238,"DEAD AIR",165,W,TITLE)
    txt(93,263,"S U R V I V A L    /    1 – 4   P L A Y E R S",13,OR)
-   block(1062,625,6,6,OR if fmod(clock,2)<1.45 else DIM)
-   txt(1081,634,"CH 06   88.7",15,W)
+   var spider=main.sim.kind==Sim.WEAVER
+   block(651,581,533,79,Color("050d11da"))
+   block(651,581,3,79,OR)
+   txt(672,611,"THE "+Sim.NAMES[main.sim.kind],25,W,BOLD)
+   txt(1163,608,"02 / 02" if spider else "01 / 02",14,OR,MONO,1)
+   txt(672,641,"Crouches, then rushes. Sidestep or pin it." if spider else "Tracks sound. Sprinting gives you away.",15,DIM)
   "host","join":
    txt(88,223,"HOST CO-OP" if main.mode=="host" else "JOIN CREW",84,W,TITLE)
    txt(90,285,"CALL SIGN",15,OR)
@@ -200,6 +210,7 @@ func _draw():
     var p=main.sim.crew[id]
     txt(90,286+n*35,"%02d   %s"%[n+1,p.nick]+("    / HOST" if id==1 else ""),20,Color(Sim.COLORS[p.slot]))
     n+=1
+   if not main.hosting: txt(90,417,"MONSTER   /   "+Sim.NAMES[main.sim.kind],19,OR)
    var ips=[]
    if main.hosting:
     for ip in IP.get_local_addresses():
@@ -213,7 +224,7 @@ func _draw():
    var lines=[
     ["01   RESTORE","Hold Tab to locate A, B and C. Approach the amber consoles."],
     ["02   TUNE","Face a screen and hold E. Use A / D to match the frequencies."],
-    ["03   SURVIVE","Keep holding E to lock. Tuning and sprinting draw the Listener."],
+    ["03   SURVIVE","Keep holding E to lock. Tuning and sprinting draw the monster."],
     ["04   DEFEND","Aim and hold right mouse to freeze it. Release to recharge."],
     ["05   RESCUE","Hold E beside a fallen teammate. Solo has one emergency recall."],
     ["06   EXTRACT","With all relays online, bring the whole crew back to the lift."]]
@@ -252,7 +263,7 @@ func _draw():
    line(x+1,pos.y+24,x-6,pos.y+31,fg,2)
  if main.notice_time>0 and main.notice!="" and main.mode in ["title","join","host"]:
   txt(90,632,main.notice,16,OR)
- else: txt(90,658,"D A   /   1 . 1                        F11   FULLSCREEN",12,DIM)
+ else: txt(90,658,"D A   /   1 . 2                        F11   FULLSCREEN",12,DIM)
 
 func playing():
  var sim=main.sim
@@ -305,8 +316,9 @@ func playing():
   var operator=sim.radios[idx].operator
   hint="HOLD  E    /    TUNE RELAY "+"ABC"[idx] if not operator or operator==main.me else "RELAY IN USE"
  elif p.hot: hint="LAMP OVERHEATED"
- elif sim.pinned and sim.awake: hint="LISTENER PINNED"
- elif sim.hunted==main.me: hint="HOLD  RMB    /    PIN THE LISTENER"
+ elif sim.pinned and sim.awake: hint=Sim.NAMES[sim.kind]+" PINNED"
+ elif sim.crouch>0 and sim.beast.distance_to(p.pos)<10 and Sim.sight(sim.beast,p.pos): hint="WEAVER   /   SIDESTEP OR PIN"
+ elif sim.hunted==main.me: hint="HOLD  RMB    /    PIN THE "+Sim.NAMES[sim.kind]
  elif sim.cleared==3 and p.pos.distance_to(Sim.START)<2.65: hint="WAITING FOR CREW"
  if hint!="":
   block(x-206,y+59,412,40,Color("081014dc"))

@@ -11,6 +11,8 @@ var units={}
 var lamps=[]
 var consoles=[]
 var monster
+var listener
+var weaver
 var armature=[]
 var eye
 var seeker
@@ -124,8 +126,14 @@ func setup(camera):
  for j in [-1,1]:
   label3(lift,"06",j*.69,1.4,.224,.292,"e7b271",BOLD,true)
  portal=light(lift,Vector3(0,2,.8),"ffa164",1.8,5)
- monster=make_beast()
- ground_shadow(monster)
+ listener=make_beast()
+ ground_shadow(listener)
+ monster=listener
+ weaver=preload("res://weaver.gd").new()
+ add_child(weaver)
+ weaver.build(self)
+ ground_shadow(weaver)
+ weaver.hide()
  torch=SpotLight3D.new(); camera.add_child(torch)
  torch.position=Vector3(.13,-.07,-.1)
  torch.spot_range=22; torch.spot_angle=32; torch.spot_angle_attenuation=2.1
@@ -463,24 +471,35 @@ func update(sim,me,cam,dt,menu):
  torch.visible=rig.visible and (p.lamp or p.focus)
  seeker.visible=not menu
  dust.global_position=cam.global_position
+ var spider=sim.kind==Sim.WEAVER
+ var selected=weaver if spider else listener
+ if selected!=monster:
+  monster.hide()
+  monster=selected
  monster.visible=menu or sim.awake
- var target=Vector3(3.84*C,0,3*C) if menu else v(sim.beast)
+ var target=Vector3((3.04 if spider else 3.84)*C,0,3*C) if menu else v(sim.beast)
  monster.position=monster.position.lerp(target,minf(1,dt*16)) if monster.position.distance_to(target)<2 else target
- monster.rotation.y=lerp_angle(monster.rotation.y,sim.yaw,minf(1,dt*9)) if not menu else -1.6
- var waiting=menu or sim.pinned or sim.rest>0
- var stride=sin(t*9)
- var gait=stride*.476 if not waiting else sin(t*2)*.017
- var spine=monster.get_child(0)
- spine.position.y=abs(gait)*.12+.009*sin(t*3.)
- spine.rotation.y=gait*.185
- spine.rotation.z=.021*sin(t*2.7)
- eye.rotation.z=.238+.15*sin(t*1.63)+(.35 if fmod(t,8.1)<.26 else 0.)
- eye.rotation.x=.14+.095*sin(t*2.)
- eye.rotation.y=-gait*.25
- for pair in armature:
-  pair[0].rotation.x=pair[1]*gait
-  pair[2].rotation.x=-.08-pair[1]*gait*.8+.102*sin(2.7*t+pair[1])
-  pair[2].rotation.z=pair[1]*(.041+.056*sin(t*3.2))
+ monster.rotation.y=lerp_angle(monster.rotation.y,sim.yaw,minf(1,dt*9)) if not menu else (-1.33 if spider else -1.6)
+ if spider:
+  if sim.crouch>0 or sim.rush>0:
+   monster.position=target
+   monster.rotation.y=sim.yaw
+  if monster.visible: weaver.animate(t,dt,sim,menu)
+ else:
+  var waiting=menu or sim.pinned or sim.rest>0
+  var stride=sin(t*9)
+  var gait=stride*.476 if not waiting else sin(t*2)*.017
+  var spine=monster.get_child(0)
+  spine.position.y=abs(gait)*.12+.009*sin(t*3.)
+  spine.rotation.y=gait*.185
+  spine.rotation.z=.021*sin(t*2.7)
+  eye.rotation.z=.238+.15*sin(t*1.63)+(.35 if fmod(t,8.1)<.26 else 0.)
+  eye.rotation.x=.14+.095*sin(t*2.)
+  eye.rotation.y=-gait*.25
+  for pair in armature:
+   pair[0].rotation.x=pair[1]*gait
+   pair[2].rotation.x=-.08-pair[1]*gait*.8+.102*sin(2.7*t+pair[1])
+   pair[2].rotation.z=pair[1]*(.041+.056*sin(t*3.2))
  if sim.cleared>last_cleared and not menu: outage=3.6
  last_cleared=sim.cleared
  outage=maxf(0,outage-dt)

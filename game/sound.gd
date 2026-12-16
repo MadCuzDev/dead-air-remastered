@@ -11,6 +11,20 @@ func _ready():
  if silent: return
  for key in ["drone","static","scream","step","switch","lock","impact","pulse","whisper","ping"]:
   bank[key]=load("res://audio/"+key+".wav")
+ # Short paired clicks accelerate before the Weaver rushes.
+ var click=AudioStreamWAV.new()
+ click.format=AudioStreamWAV.FORMAT_16_BITS
+ click.mix_rate=22050
+ var data=PackedByteArray()
+ data.resize(2*16000)
+ var rng=RandomNumberGenerator.new()
+ rng.seed=61
+ for start in [0,960,4100,4950,7400,8240,10200,10900,12400,13000,14100]:
+  for j in 600:
+   var tone=sin(j*.84+sin(j*.23)*2.)+rng.randf_range(-1.,1.)
+   data.encode_s16((start+j)*2,int(tone*14800*exp(-j*.008)))
+ click.data=data
+ bank["skitter"]=click
  ambience=play("drone",-10,1,true)
  static_loop=play("static",-70,1,true)
 func play(key,vol=-5.0,pitch=1.0,loop=false,pos=null):
@@ -46,7 +60,11 @@ func update(dt,sim,p):
    play("pulse",-4-dist*.77,1.1)
    beat=.45+dist*.045
   if thud<=0 and not sim.pinned and sim.rest<=0:
-   play("step",-1,randf_range(.48,.58),false,sim.beast)
-   thud=.39 if sim.hunted else .57
+   if sim.kind==sim.WEAVER:
+    if sim.crouch<=0: play("step",-6,randf_range(1.67,2.08),false,sim.beast)
+    thud=.075 if sim.rush>0 else (.155 if sim.hunted else .23)
+   else:
+    play("step",-1,randf_range(.48,.58),false,sim.beast)
+    thud=.39 if sim.hunted else .57
  if p.action>=0:
   static_loop.volume_db=-29 if sim.radios[p.action].progress>0 else -17

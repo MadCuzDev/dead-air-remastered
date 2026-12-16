@@ -23,6 +23,15 @@ const START=Vector2(8,15)*CELL
 const SPOTS=[[Vector2(2,1),Vector2(3,5)],[Vector2(14,1),Vector2(13,5)],[Vector2(2,10),Vector2(14,10)]]
 const DIR=[Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]
 const COLORS=["79f8e4","ffb455","91c4ff","e7a3ff"]
+enum { LISTENER, WEAVER }
+const NAMES=["LISTENER","WEAVER"]
+const WINDUP=.83
+const RUSH=.48
+var kind=LISTENER
+var crouch=0.0
+var rush=0.0
+var rush_dir=Vector2.ZERO
+var cooldown=0.0
 var crew={}
 var radios=[]
 var beast=Vector2(8,3)*CELL
@@ -43,7 +52,8 @@ var pings={}
 var events=[]
 var step_time=0.0
 
-func _init():
+func _init(monster=LISTENER):
+ kind=monster
  for pair in SPOTS:
   radios.append(dict_radio(pair.pick_random()*CELL+Vector2.UP*1.48))
 
@@ -126,10 +136,13 @@ func ping(id):
  events.append(["ping",p.nick+"  /  "+("NEED HELP" if p.down else "MARKED A LOCATION")])
 
 func snapshot():
- return [crew,radios,beast,yaw,time,awake,pinned,hunted,cleared,end,extra,pings,rest]
+ return [crew,radios,beast,yaw,time,awake,pinned,hunted,cleared,end,extra,pings,rest,kind,crouch,rush]
 
 func read(s):
  crew=s[0]; radios=s[1]; beast=s[2]; yaw=s[3]; time=s[4]; awake=s[5]; pinned=s[6]; hunted=s[7]; cleared=s[8]; end=s[9]; extra=s[10]; pings=s[11]; rest=s[12]
+ kind=s[13] if s.size()>13 else LISTENER
+ crouch=s[14] if s.size()>14 else 0.
+ rush=s[15] if s.size()>15 else 0.
 
 func tick(dt,inputs):
  if end: return
@@ -187,7 +200,7 @@ func tick(dt,inputs):
   if p.power<=0: p.hot=true
   elif p.power>.38: p.hot=false
   var delta=beast-p.pos
-  if p.focus and delta.length()<15 and delta.normalized().dot(Vector2.UP.rotated(-p.angle))>.942 and abs(p.pitch)<.62 and sight(p.pos,beast):
+  if p.focus and delta.length()<15 and delta.normalized().dot(Vector2.UP.rotated(-p.angle))>.942 and abs(p.pitch)<(.98 if kind==WEAVER else .62) and sight(p.pos,beast):
    pinned=true
   if p.pos.distance_to(START)<2.65: inside+=1
  for id in crew:
@@ -220,8 +233,19 @@ func hunt(dt,active):
  if hunted:
   heard=crew[hunted].pos
   memory=6.0
+ if kind==WEAVER:
+  cooldown=maxf(0,cooldown-dt)
+  if (pinned or rest>0) and (crouch>0 or rush>0):
+   crouch=0.
+   rush=0.
+   cooldown=3.2
+   repath=0.
  if pinned or rest>0: return
- if closest<1.23:
+ if kind==WEAVER and crouch>0:
+  crouch=maxf(0,crouch-dt)
+  if crouch<=0: rush=RUSH
+  return
+ if closest<(1.09 if kind==WEAVER else 1.23):
   var p=crew[hunted]
   yaw=atan2(p.pos.x-beast.x,p.pos.y-beast.y)
   if extra and crew.size()==1:
@@ -230,9 +254,28 @@ func hunt(dt,active):
   else:
    p.down=true
    events.append(["scream",p.nick+"  /  SIGNAL LOST",hunted])
+  rush=0.; crouch=0.
   rest=4.5; memory=0.0; route=[]; repath=0.0
   if active.size()==1 and p.down: end=-1
   return
+ if kind==WEAVER:
+  if rush>0:
+   # A rush follows the direction announced by the crouch, even if the player dodges.
+   var dest=beast+rush_dir*minf(dt,rush)*12.0
+   if free_at(dest,.34): beast=dest
+   else: rush=0.
+   rush=maxf(0.,rush-dt)
+   if rush<=0:
+    rest=.78
+    cooldown=4.2
+    repath=0.
+   return
+  if hunted and cooldown<=0 and closest>=2.9 and closest<=7.2 and sight(beast,heard,.36) and free_at(beast,.36):
+   rush_dir=beast.direction_to(heard)
+   yaw=atan2(rush_dir.x,rush_dir.y)
+   crouch=WINDUP
+   events.append(["skitter",""])
+   return
  if repath<=0:
   repath=.34
   if memory<=0:
@@ -245,6 +288,7 @@ func hunt(dt,active):
  var diff=route[0]-beast
  yaw=atan2(diff.x,diff.y)
  var speed=(2.95+cleared*.42) if hunted else (2.25+cleared*.32)
+ if kind==WEAVER: speed*=.80 if hunted else 1.17
  if crew.size()==1: speed*=.89
  beast=beast.move_toward(route[0],dt*speed)
  if beast.distance_to(route[0])<.08:

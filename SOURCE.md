@@ -1,6 +1,6 @@
 # Dead Air Remastered
 
-Open game/project.godot with Godot 4.8 Standard and press F5. Everything needed to play is in game/. No package installation or external service is required. The main scene builds the station, animated crew, Listener, lighting and interface at runtime. The editor viewport starts empty.
+Open game/project.godot with Godot 4.8 Standard and press F5. Everything needed to play is in game/. No package installation or external service is required. The main scene builds the station, animated crew, Listener, Weaver, lighting and interface at runtime. The editor viewport starts empty.
 
 ## Project guide
 
@@ -46,6 +46,12 @@ The generators use foundry.py for geometry and write files to game/art and game/
 ## Local co-op checks
 
 On Linux with Godot on the path, run `bash qa/test.sh` for four peers and pings or `bash qa/duo.sh` for a simulated two-player shift. These tests need UDP port 27606 free. The two bots make independent decisions and can lose. The final two numbers on a FINISHED line give locked relay count and result. A result of 1 means extraction succeeded.
+
+## Monster selection
+
+The host chooses the monster on the title screen or in the lobby. The choice is stored locally and copied to each fresh simulation. Snapshots include the monster, crouch and rush timers. The host alone simulates rush direction, cooldown and collisions. The Weaver builds its meshes in game/weaver.gd and generates its attack cue in game/sound.gd. The field manual and PLAY.txt cover the controls.
+
+Run `bash qa/test.sh` for simulation checks and a four-player selection test. Use matching 1.2 builds for multiplayer.
 
 ## Mouse input
 

@@ -5,6 +5,7 @@ const BLANK=[Vector2.ZERO,0.0,0.0,false,false,false,false,0]
 var world=preload("res://world.gd").new()
 var sound=preload("res://sound.gd").new()
 var hud=preload("res://ui.gd").new()
+var choice=Sim.LISTENER
 var sim=Sim.new()
 var cam=Camera3D.new()
 var fx=ShaderMaterial.new()
@@ -45,6 +46,8 @@ func _ready():
   volume=settings.get_value("user","sound",volume)
   sensitivity=clampi(roundi(settings.get_value("user","mouse",sensitivity)*100),MIN_MOUSE,MAX_MOUSE)/100.0
   brightness=settings.get_value("user","light",brightness)
+  choice=clampi(settings.get_value("user","monster",choice),0,Sim.NAMES.size()-1)
+ sim.kind=choice
  set_volume()
  add_child(sound)
  if DisplayServer.get_name()!="headless":
@@ -76,7 +79,16 @@ func save():
  cfg.set_value("user","sound",volume)
  cfg.set_value("user","mouse",sensitivity)
  cfg.set_value("user","light",brightness)
+ cfg.set_value("user","monster",choice)
  cfg.save("user://settings.cfg")
+
+func cycle_monster():
+ if mode!="title" and not (mode=="lobby" and hosting): return
+ choice=(choice+1)%Sim.NAMES.size()
+ sim.kind=choice
+ save()
+ if mode=="lobby" and online: lobby_update.rpc(sim.snapshot())
+ hud_refresh()
 
 func page(s):
  if mode in ["settings","options"]: save()
@@ -93,7 +105,7 @@ func start(net):
    return
   multiplayer.multiplayer_peer=peer
  hosting=true; online=net; me=1
- sim=Sim.new(); sim.add(me,clean(nick))
+ sim=Sim.new(choice); sim.add(me,clean(nick))
  if net:
   page("lobby")
  else: deploy()
@@ -161,7 +173,7 @@ func leave(reason=""):
  if multiplayer.multiplayer_peer:
   multiplayer.multiplayer_peer.close()
   multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new()
- sim=Sim.new(); inputs={}; last_input={}; me=1
+ sim=Sim.new(choice); inputs={}; last_input={}; me=1
  if world.is_inside_tree():
   for a in world.consoles: a[0].queue_free()
   world.consoles=[]
@@ -170,7 +182,7 @@ func leave(reason=""):
 
 func deploy():
  var prev=sim.crew
- sim=Sim.new()
+ sim=Sim.new(choice)
  for id in prev: sim.add(id,prev[id].nick)
  inputs={}; last_input={}
  generation+=1
@@ -207,7 +219,7 @@ func mark():
 @rpc("authority","call_local","reliable")
 func message(key:String,txt:String,victim:int=0):
  if victim==me and not mild: scare=.83
- sound.play(key,-5)
+ sound.play(key,-5,1.39 if key=="scream" and sim.kind==Sim.WEAVER else 1.,false,sim.beast if key=="skitter" else null)
  if key=="scream": hurt=1.0
  if txt!="": notify(txt)
 
@@ -302,6 +314,9 @@ func _process(dt):
   cam.position=Vector3(4.74,1.14+sin(t*.44)*.038,11.25)
   cam.rotation=Vector3(.03,-1.27+sin(t*.23)*.018,-.017)
   cam.fov=51
+  if sim.kind==Sim.WEAVER:
+   cam.position.y=.86+.027*sin(t*.6)
+   cam.fov=46
  elif p:
   var dist=sim.beast.distance_to(p.pos)
   if sim.awake: stress=clampf(1.0-dist/9.0,0,1)*.49
@@ -319,6 +334,9 @@ func _process(dt):
   var length=.65+pow(scare/.83,6)*.65
   cam.position=world.v(sim.beast+Vector2.DOWN.rotated(-a)*length,2.29)
   cam.rotation=Vector3(-.075+.039*sin(80*t),a,.1*sin(47*t))
+  if sim.kind==Sim.WEAVER:
+   cam.position=world.v(sim.beast+Vector2.DOWN.rotated(-a)*(length+.52),.95)
+   cam.rotation.x=-.11+.038*sin(t*58)
   stress=.92
   cam.fov=69
  hud.visible=scare<=0
