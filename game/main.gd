@@ -22,6 +22,9 @@ const DEFAULT_MOUSE=100
 var sensitivity=DEFAULT_MOUSE/100.0
 var volume=.7
 var brightness=1.0
+var fps=false
+var vsync=true
+var upscaling=0
 var angle=0.0
 var pitch=0.0
 var lamp=true
@@ -47,11 +50,16 @@ func _ready():
   volume=settings.get_value("user","sound",volume)
   sensitivity=clampi(roundi(settings.get_value("user","mouse",sensitivity)*100),MIN_MOUSE,MAX_MOUSE)/100.0
   brightness=settings.get_value("user","light",brightness)
+  fps=settings.get_value("user","fps",false)
+  vsync=settings.get_value("user","vsync",true)
+  upscaling=clampi(settings.get_value("user","up",upscaling),0,2)
   choice=clampi(settings.get_value("user","monster",choice),0,Sim.NAMES.size()-1)
   level=clampi(settings.get_value("user","difficulty",level),0,Sim.LEVELS.size()-1)
  sim.kind=choice
  sim.level=level
  set_volume()
+ set_vsync()
+ set_upscaling()
  add_child(sound)
  if DisplayServer.get_name()!="headless":
   add_child(world); add_child(cam)
@@ -75,6 +83,16 @@ func _ready():
 func set_volume():
  AudioServer.set_bus_volume_db(0,linear_to_db(volume))
 
+func set_vsync():
+ if DisplayServer.get_name()=="headless": return
+ DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+
+func set_upscaling():
+ if DisplayServer.get_name()=="headless": return
+ var v=get_tree().root
+ v.scaling_3d_mode=Viewport.SCALING_3D_MODE_BILINEAR if upscaling==0 else Viewport.SCALING_3D_MODE_FSR2
+ v.scaling_3d_scale=[1.0,.67,.5][upscaling]
+
 func save():
  var cfg=ConfigFile.new()
  cfg.set_value("user","reduced",mild)
@@ -83,6 +101,9 @@ func save():
  cfg.set_value("user","sound",volume)
  cfg.set_value("user","mouse",sensitivity)
  cfg.set_value("user","light",brightness)
+ cfg.set_value("user","fps",fps)
+ cfg.set_value("user","vsync",vsync)
+ cfg.set_value("user","up",upscaling)
  cfg.set_value("user","monster",choice)
  cfg.set_value("user","difficulty",level)
  cfg.save("user://settings.cfg")
@@ -106,7 +127,7 @@ func cycle_difficulty():
 func page(s):
  if mode in ["settings","options"]: save()
  mode=s
- Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if s=="play" else Input.MOUSE_MODE_VISIBLE
+ Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if s=="play" else Input.MOUSE_MODE_VISIBLE # locking only ever follows an explicit action; focus loss releases (see _notification)
  if hud.is_inside_tree(): hud.refresh()
 
 func start(net):
@@ -274,9 +295,12 @@ func _input(ev):
    else: mark.rpc_id(1)
  if mode=="play" and ev is InputEventMouseMotion:
   # Use unscaled motion so resizing the viewport does not change turn speed.
-  var look=ev.screen_relative*(.0023*sensitivity)
+  var look=ev.relative*(.0023*sensitivity)
   angle=wrapf(angle-look.x,-PI,PI)
   pitch=clampf(pitch-look.y,-1.43,1.43)
+ if mode=="play" and ev is InputEventMouseButton and ev.pressed and Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:
+  # A click inside the window locks the cursor for aiming; losing focus releases it.
+  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
 func control():
  if mode!="play" or scare>0: return BLANK
@@ -387,6 +411,9 @@ func _exit_tree():
 
 func _notification(what):
  if what==NOTIFICATION_WM_CLOSE_REQUEST: shutdown()
+ elif what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+  # Never keep the player's cursor captured after the window stops being the foreground app.
+  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
 func shutdown():
  if not is_inside_tree() or is_queued_for_deletion(): return

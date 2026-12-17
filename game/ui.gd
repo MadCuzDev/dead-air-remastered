@@ -15,6 +15,7 @@ var dragging_mouse=false
 var offset=Vector2.ZERO
 var clock=0.0
 var help_from="title"
+var settings_tab="graphics"
 
 func txt(x,y,s,px=16,col=W,f=MONO,align=0):
  var w=f.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
@@ -69,7 +70,7 @@ func sensitivity_control():
  slider.max_value=main.MAX_MOUSE
  slider.step=1
  slider.value=roundi(main.sensitivity*100)
- slider.position=offset+Vector2(153,273)
+ slider.position=offset+Vector2(533,178)
  slider.size=Vector2(256,48)
  slider.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
  slider.focus_mode=Control.FOCUS_CLICK
@@ -95,9 +96,9 @@ func sensitivity_control():
   dragging_mouse=false
   main.save()
  )
- btn(217,"RESET",func(): slider.value=main.DEFAULT_MOUSE,false,382,90)
- btn(273,"−",func(): slider.value-=1,false,90,52)
- btn(273,"+",func(): slider.value+=1,false,420,52)
+ btn(234,"RESET",func(): slider.value=main.DEFAULT_MOUSE,false,760,90)
+ btn(178,"−",func(): slider.value-=1,false,470,52)
+ btn(178,"+",func(): slider.value+=1,false,797,52)
 
 func back():
  main.save()
@@ -156,13 +157,22 @@ func refresh():
   "guide": btn(584,"BACK",back)
   "help": btn(62,"BACK",back_help,false,1090,100)
   "options","settings":
-   sensitivity_control()
-   for i in 2:
-    var y=338+i*62
-    btn(y,"−",adjust.bind(i,-1),false,338,62)
-    btn(y,"+",adjust.bind(i,1),false,410,62)
-   btn(463,"REDUCED FX    /    "+("ON" if main.mild else "OFF"),toggle_fx)
-   btn(520,"TOGGLE FULLSCREEN",fullscreen)
+   btn(205,"GRAPHICS",func(): settings_tab="graphics"; refresh(),settings_tab=="graphics",90,200)
+   btn(262,"AUDIO",func(): settings_tab="audio"; refresh(),settings_tab=="audio",90,200)
+   btn(319,"CONTROLS",func(): settings_tab="controls"; refresh(),settings_tab=="controls",90,200)
+   match settings_tab:
+    "controls": sensitivity_control()
+    "audio":
+     btn(140,"−",adjust.bind(0,-1),false,730,62)
+     btn(140,"+",adjust.bind(0,1),false,802,62)
+    "graphics":
+     btn(140,"−",adjust.bind(1,-1),false,730,62)
+     btn(140,"+",adjust.bind(1,1),false,802,62)
+     btn(205,"REDUCED FX    /    "+("ON" if main.mild else "OFF"),toggle_fx,false,470,382)
+     btn(262,"FPS OVERLAY    /    "+("ON" if main.fps else "OFF"),toggle_fps,false,470,382)
+     btn(319,"VSYNC    /    "+("ON" if main.vsync else "OFF"),toggle_vsync,false,470,382)
+     btn(376,"UPSCALING    /    "+["OFF","QUALITY","PERFORMANCE"][main.upscaling],cycle_upscale,false,470,382)
+     btn(433,"TOGGLE FULLSCREEN",fullscreen,false,470,382)
    btn(577,"BACK",back,true)
   "pause":
    btn(296,"RESUME",func(): main.page("play"),true)
@@ -175,6 +185,23 @@ func refresh():
 
 func toggle_fx():
  main.mild=not main.mild
+ main.save()
+ refresh()
+
+func toggle_fps():
+ main.fps=not main.fps
+ main.save()
+ refresh()
+
+func toggle_vsync():
+ main.vsync=not main.vsync
+ main.set_vsync()
+ main.save()
+ refresh()
+
+func cycle_upscale():
+ main.upscaling=(main.upscaling+1)%3
+ main.set_upscaling()
  main.save()
  refresh()
 
@@ -285,11 +312,16 @@ func _draw():
    txt(90,640,"RMB   PIN      TAB   MAP      Q   PING      F   LAMP      ESC   BACK",15,DIM)
   "settings","options":
    txt(88,200,"SETTINGS",83,W,TITLE)
-   txt(90,248,"MOUSE SENSITIVITY",16,W)
-   txt(362,249,"%d%%"%roundi(100*main.sensitivity),21,OR,MONO,1)
-   for i in 2:
-    txt(90,368+i*62,["MASTER AUDIO","BRIGHTNESS"][i],16,DIM)
-    txt(310,368+i*62,"%d%%"%roundi(100*[main.volume,main.brightness][i]),16,W,MONO,1)
+   match settings_tab:
+    "audio":
+     txt(470,172,"MASTER AUDIO",16,DIM)
+     txt(700,172,"%d%%"%roundi(100*main.volume),16,W,MONO,1)
+    "graphics":
+     txt(470,172,"BRIGHTNESS",16,DIM)
+     txt(700,172,"%d%%"%roundi(100*main.brightness),16,W,MONO,1)
+    "controls":
+     txt(470,153,"MOUSE SENSITIVITY",16,W)
+     txt(700,154,"%d%%"%roundi(100*main.sensitivity),21,OR,MONO,1)
   "pause":
    txt(87,210,"ON AIR" if main.online else "PAUSED",100,W,TITLE)
    txt(90,255,"Your crew is still live." if main.online else "Simulation paused.",17,OR)
@@ -339,6 +371,7 @@ func playing():
   var col=Color(Sim.COLORS[q.slot])
   txt(w-41,51+i*26,q.nick+"  /  "+status,15,OR if q.down else col,MONO,1)
   i+=1
+ if main.fps: txt(w-41,51+i*26+22,"%d FPS"%roundi(Engine.get_frames_per_second()),15,GREEN,MONO,1)
  for id in sim.pings:
   if id in sim.crew: marker(sim.pings[id][0],sim.crew[id].nick,Color(Sim.COLORS[sim.crew[id].slot]))
  for id in sim.crew:
