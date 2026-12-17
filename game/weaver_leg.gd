@@ -75,6 +75,7 @@ func set_down(target):
  planted=normal!=Vector3.ZERO
 
 func advance(deck,root,chest,velocity,dt,turn,step_time,reset,drop,tuck):
+ var landed=false
  var hip=chest*socket
  var up=root.basis.y
  var out=root.basis*fan.normalized()
@@ -122,6 +123,7 @@ func advance(deck,root,chest,velocity,dt,turn,step_time,reset,drop,tuck):
    var lift=sin(progress*PI)*clampf(start.distance_to(goal)*.37,.085,.235)
    foot=start.lerp(goal,f)+normal*lift
    if progress>=1.:
+    landed=true
     foot=goal
     normal=next_normal
   planted=progress>=1. and next_normal!=Vector3.ZERO
@@ -135,6 +137,8 @@ func advance(deck,root,chest,velocity,dt,turn,step_time,reset,drop,tuck):
   if planted: set_down([foot,normal])
  solve(hip,up,out,dt)
  avoid(deck,centre)
+ # Reset, free fall and static contact corrections are not strides.
+ return landed and planted
 
 func solve(hip,up,out,dt):
  # Coxa and toe establish the launch angle and grip. Solve the four central

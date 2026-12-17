@@ -57,6 +57,7 @@ func _ready():
   add_child(world); add_child(cam)
   cam.near=.04
   world.setup(cam)
+  world.weaver.footfall.connect(weaver_step)
   var rect=ColorRect.new()
   add_child(rect)
   rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -313,6 +314,11 @@ func _physics_process(dt):
   if not u[6] and mode=="play":
    pos=Sim.walk(pos,u[0].rotated(-angle)*dt*(5.6 if p.run else (2.0 if p.focus else 3.25)))
   pos=pos.lerp(p.pos,minf(1,dt*7))
+
+func weaver_step(index, point, normal, travel):
+ if mode!="play" and not (online and mode in ["pause","settings"]): return
+ if scare>0 or cam.global_position.distance_squared_to(point)>=23.*23.: return
+ sound.weaver_step(index,point,normal,travel,sim.rush>0)
 
 func _process(dt):
  scare=maxf(0,scare-dt)

@@ -1,4 +1,6 @@
 extends Node3D
+signal footfall(index:int, point:Vector3, normal:Vector3, travel:float)
+
 # Charcoal velvet and tapered guard hairs share the animated shell batches.
 const Limb=preload("res://weaver_leg.gd")
 const SHELL="242327"
@@ -271,7 +273,9 @@ func animate(t,dt,sim,menu):
  var local=root.affine_inverse()
  for i in feet.size():
   var limb=feet[i]
-  limb.advance(deck,root,chest,speed,dt,int(phase>=PI),stride_time,reset,dropping,tuck)
+  var landed=limb.advance(deck,root,chest,speed,dt,int(phase>=PI),stride_time,reset,dropping,tuck)
+  if landed and not (menu or sim.pinned or charge or ready) and sim.awake and sim.rest<=0 and not sim.end:
+   footfall.emit(i,limb.foot,limb.normal,limb.start.distance_to(limb.foot))
   var links=legs[i][2]
   for j in links.size():
    span(links[j],local*limb.joints[j],local*limb.joints[j+1])

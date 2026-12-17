@@ -67,6 +67,12 @@ Run `godot --headless --path game --script ../qa/legs.gd` for the stance, walkin
 
 Run `godot --headless --path game --script ../qa/surfaces.gd` to check wall clearance, rotation, overhead pursuit, aiming, synchronized poses and dodging. The four-player and late-join tests also check wall and ceiling orientation.
 
+## Weaver footfalls
+
+Each client plays a short 3D claw tap when a swinging leg finds support. The rig sends the foot position, surface normal and stride length to the local audio mixer. The eight samples have staggered attacks to separate legs landing on the same frame. Wall and ceiling contacts sound brighter. The attack warning and heavy drop impact have their own cues. No footstep packets are required.
+
+Run `godot --headless --path game --script ../qa/footfalls.gd` to check all eight feet, sound positions, surface transitions, silence during holds and rapid steps at low frame rates.
+
 ## Weaver materials
 
 The Weaver uses a matte coat shader and separate glossy corneas. The eyes reflect scene lighting and have no emission. The model builds tapered hairs once using a private seeded random generator. Each group of leg segments shares its mesh across all eight legs. Run `godot --headless --path game --script ../qa/coat.gd` to check strand counts, mesh reuse and the absence of attached lights.
