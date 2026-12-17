@@ -107,6 +107,7 @@ func light(g,pos,key,strength,dist):
  g.add_child(l); l.position=pos; l.light_color=Color(key)
  l.light_energy=strength; l.omni_range=dist
  l.omni_attenuation=1.55
+ l.light_volumetric_fog_energy=0 # a small omni's fog ball clips on walls as hard rectangles
  return l
 
 func setup(camera):
@@ -139,7 +140,7 @@ func setup(camera):
  torch.position=Vector3(.13,-.07,-.1)
  torch.spot_range=22; torch.spot_angle=32; torch.spot_angle_attenuation=2.1
  torch.light_color=Color("fff1cf"); torch.light_energy=4
- torch.light_cull_mask=1; torch.light_volumetric_fog_energy=.085; torch.shadow_enabled=true; torch.shadow_bias=.055
+ torch.light_cull_mask=1; torch.light_volumetric_fog_energy=0; torch.shadow_enabled=true; torch.shadow_bias=.055
  rig=radio(camera)
  motes(camera)
  seeker=light(camera,Vector3.ZERO,"95cdd4",.28,3.4)
@@ -286,12 +287,12 @@ func build_deck():
     vapor(g,Vector3(0,.54,0),Vector2(4.2,1.3),.205,"acdbe0")
    if c in [Vector2(5,3),Vector2(8,11)]:
     var rim=light(g,Vector3(-1,1.26,.0),"40d9ff" if z==3 else "ff4812",3.3,5.)
-    rim.light_volumetric_fog_energy=2.1
+    rim.light_volumetric_fog_energy=0
     lighting.append(rim)
     vapor(g,Vector3(0,1.25,.0),Vector2(4.,3.),.124,"8be5f7" if z==3 else "ff7130")
    if c==Vector2(8,11):
     var back=light(g,Vector3(0,1.58,.94),"ff3811",3.08,4.9)
-    back.light_volumetric_fog_energy=1.94
+    back.light_volumetric_fog_energy=0
     lighting.append(back)
 
 func wall(parent,c,d):
@@ -312,14 +313,14 @@ func wall(parent,c,d):
   prop(g,"fan_case",hub)
   fans.append(prop(g,"impeller",hub+Vector3(0,0,.33)))
   var pool=light(g,Vector3(0,1.68,.79),"ff904d",1.77,3.74)
-  pool.light_volumetric_fog_energy=.58
+  pool.light_volumetric_fog_energy=0
   lighting.append(pool)
   vapor(g,Vector3(0,1.69,.76),Vector2(2.6,2.57),.217,"c0cbca")
  elif variant==9 or c.y==1 and d==Vector2.UP and int(c.x)%2==1:
   prop(g,"switches")
   label3(g,"DISTRIBUTION      /      %02d"%int(c.x),0,2.86,.241,.129,"efa259",MONO)
   var glow=light(g,Vector3(0,1.87,.72),"ffc16b",.78,3.1)
-  glow.light_volumetric_fog_energy=.08
+  glow.light_volumetric_fog_energy=0
   lighting.append(glow)
  elif variant==10 or (c.y==15 and absf(c.x-8)==1 and d==Vector2.DOWN):
   prop(g,"oxygen")
@@ -343,7 +344,7 @@ func wall(parent,c,d):
   var s=prop(g,"sconce",Vector3(1.26,2.28,.03))
   var l=light(g,Vector3(1.26,2.28,.46),"ff591f",1.68,3.73)
   l.omni_attenuation=1.85
-  l.light_volumetric_fog_energy=.52
+  l.light_volumetric_fog_energy=0
   lighting.append(l)
 
 func fixture(g,red,c):
@@ -359,10 +360,10 @@ func fixture(g,red,c):
  var l=light(a,Vector3(0,-.235,0),col,3.3 if red else 5.55,6.28)
  l.omni_attenuation=1.61
  l.light_size=.135
- l.light_volumetric_fog_energy=.39
+ l.light_volumetric_fog_energy=0
  if c==Vector2(5,3):
   l.light_energy=8.1
-  l.light_volumetric_fog_energy=1.05
+  l.light_volumetric_fog_energy=0
  var h=halo(a,Vector3(0,-.12,0),2.63,col,.38)
  lamps.append([a,l,h,l.light_energy,rng.randf()*9,l.light_color,bulbs,tube])
 
@@ -405,9 +406,9 @@ func stations(state):
   sm.shader=preload("res://crt.gdshader")
   crt.material_override=sm
   var l=light(g,Vector3(.39,2.54,.64),"ff802d",1.53,4.51)
-  l.light_volumetric_fog_energy=.32
+  l.light_volumetric_fog_energy=0
   var k=light(g,Vector3(-.13,1.6,.69),"39ffdc",.29,1.72)
-  k.light_volumetric_fog_energy=.22
+  k.light_volumetric_fog_energy=0
   var h=halo(g,Vector3(0,2.68,.1),2.7,"ff8021",.94)
   var status=box(g,0,2.63,0,.75,.12,.17,"!ffb559")
   status.material_override=bright("ff9f46",4.4)
@@ -452,7 +453,7 @@ func suit(p):
  g.add_child(l)
  l.position=Vector3(0,1.78,-.291)
  l.light_color=Color("ffdca7")
- l.light_volumetric_fog_energy=.23
+ l.light_volumetric_fog_energy=0
  l.spot_range=14; l.spot_angle=26
  l.shadow_enabled=true
  l.shadow_bias=.061
