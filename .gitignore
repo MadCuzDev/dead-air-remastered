@@ -2,6 +2,7 @@
 .godot/
 .import/
 .export/
+dist/
 # Python caches
 __pycache__/
 *.pyc
