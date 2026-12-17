@@ -156,8 +156,8 @@ func metal(name):
  var m=ShaderMaterial.new()
  m.shader=preload("res://patina.gdshader")
  m.set_shader_parameter("wear",preload("res://art/patina.jpg"))
- m.set_shader_parameter("density",{"cast":.63,"gear":2.4,"beast":1.31,"listener_skin":2.1,"hand":6.6}.get(name,.81))
- m.set_shader_parameter("damage",.18 if name=="listener_skin" else (.37 if name in ["hand","beast","gear"] else .95))
+ m.set_shader_parameter("density",{"cast":.63,"gear":2.4,"beast":1.31,"hand":6.6}.get(name,.81))
+ m.set_shader_parameter("damage",.37 if name in ["hand","beast","gear"] else .95)
  material_cache[name]=m
  return m
 
@@ -176,42 +176,14 @@ func prop(g,k,p=Vector3.ZERO,style="cast"):
  if not model_cache.has(k):
   var f=FileAccess.open("res://models/"+k+".meshdata",FileAccess.READ)
   var n=f.get_32()
+  var nf=f.get_32()
   var arr=[]
   arr.resize(Mesh.ARRAY_MAX)
-  if n==0x484d0001:
-   n=f.get_32()
-   var nf=f.get_32()
-   var data=f.get_buffer(n*13)
-   var vertices=PackedVector3Array()
-   var normals=PackedVector3Array()
-   var colors=PackedColorArray()
-   var uv=PackedVector2Array()
-   vertices.resize(n)
-   normals.resize(n)
-   colors.resize(n)
-   uv.resize(n)
-   for i in range(n):
-    var o=i*13
-    vertices[i]=Vector3(data.decode_s16(o),data.decode_s16(o+2),data.decode_s16(o+4))/8192.0
-    normals[i]=Vector3(data.decode_s8(o+6),data.decode_s8(o+7),data.decode_s8(o+8)).normalized()
-    colors[i]=Color8(data[o+9],data[o+10],data[o+11],0)
-    uv[i]=Vector2(data[o+12]/255.0,0)
-   var raw=f.get_buffer(nf*2)
-   var indices=PackedInt32Array()
-   indices.resize(nf)
-   for i in range(nf): indices[i]=raw.decode_u16(i*2)
-   arr[Mesh.ARRAY_VERTEX]=vertices
-   arr[Mesh.ARRAY_NORMAL]=normals
-   arr[Mesh.ARRAY_COLOR]=colors
-   arr[Mesh.ARRAY_TEX_UV]=uv
-   arr[Mesh.ARRAY_INDEX]=indices
-  else:
-   var nf=f.get_32()
-   arr[Mesh.ARRAY_VERTEX]=f.get_buffer(12*n).to_vector3_array()
-   arr[Mesh.ARRAY_NORMAL]=f.get_buffer(12*n).to_vector3_array()
-   arr[Mesh.ARRAY_COLOR]=f.get_buffer(16*n).to_color_array()
-   arr[Mesh.ARRAY_TEX_UV]=f.get_buffer(8*n).to_vector2_array()
-   arr[Mesh.ARRAY_INDEX]=f.get_buffer(nf*4).to_int32_array()
+  arr[Mesh.ARRAY_VERTEX]=f.get_buffer(12*n).to_vector3_array()
+  arr[Mesh.ARRAY_NORMAL]=f.get_buffer(12*n).to_vector3_array()
+  arr[Mesh.ARRAY_COLOR]=f.get_buffer(16*n).to_color_array()
+  arr[Mesh.ARRAY_TEX_UV]=f.get_buffer(8*n).to_vector2_array()
+  arr[Mesh.ARRAY_INDEX]=f.get_buffer(nf*4).to_int32_array()
   var src=ArrayMesh.new()
   src.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
   model_cache[k]=src
@@ -455,13 +427,13 @@ func motes(cam):
 func make_beast():
  var root=group(self)
  var g=group(root)
- prop(g,"listener_human_body",Vector3.ZERO,"listener_skin")
+ prop(g,"thorax",Vector3.ZERO,"beast")
  for s in [-1,1]:
   var ext="l" if s<0 else "r"
-  var leg=prop(g,"listener_human_leg"+ext,Vector3(s*.104,1.13,0),"listener_skin")
-  var arm=prop(g,"listener_human_arm"+ext,Vector3(s*.255,1.938,-.025),"listener_skin")
+  var leg=prop(g,"leg"+ext,Vector3(s*.104,1.21,0),"beast")
+  var arm=prop(g,"arm"+ext,Vector3(s*.356,1.938,-.045),"beast")
   armature.append([leg,s,arm])
- eye=prop(g,"listener_human_head",Vector3(0,2.35,.018),"listener_skin")
+ eye=prop(g,"skull",Vector3(0,2.267,.147),"beast")
  return root
 
 func suit(p):

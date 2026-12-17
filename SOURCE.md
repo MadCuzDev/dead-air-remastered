@@ -80,7 +80,3 @@ The Weaver uses a matte coat shader and separate glossy corneas. The eyes reflec
 ## Mouse input
 
 Run `bash qa/sensitivity.sh` on Linux to check the menu controls, both camera axes and persistence across launches with an isolated settings file. The HUD displays integer percentages. The settings file retains the existing multiplier format, where 1.0 means 100%. Mouse look uses screen_relative so viewport stretch does not affect the rotation per mouse count.
-
-## Human Listener sculpt
-
-The Listener now uses six anatomical signed-distance meshes with a gaunt human face, recessed non-emissive eyes, hands, and worn trousers and shoes. The original creature meshes remain available as legacy assets. Regenerate the new meshes from the repository root with `node tools/listener_human.cjs` (no packages required). The compact meshdata variant starts with magic 0x484d0001 and two uint32 counts, then 13 bytes per vertex (three signed int16 positions in units of 1/8192 m, three signed int8 normals, three uint8 colors, one uint8 roughness), followed by uint16 indices. The existing loader still supports the legacy format. The host simulation and monster rules are unchanged.
